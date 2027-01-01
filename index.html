@@ -24,7 +24,7 @@
 </head>
 <body>
 <h1>Wind vs gas: levelised cost of electricity against utilisation</h1>
-<p class="sub">Change any assumption and the chart updates. "Copy link" puts the current assumptions in the URL so you can share an exact scenario.</p>
+<p class="sub">Change any assumption and the chart updates. Touch or hover on the chart to read off the values. "Copy link" puts the current assumptions in the URL so you can share an exact scenario.</p>
 
 <div class="wrap">
 <div>
@@ -118,20 +118,20 @@ function draw() {
   }
 
   const traces = [
-    { x: xs, y: wind, name: 'Wind', mode: 'lines', line: { color: '#1f9d55', width: 3 } },
-    { x: xs, y: gas, name: 'Gas (CCGT)', mode: 'lines', line: { color: '#d9480f', width: 3 } },
-    { x: [v.w_cf], y: [wAtCF / 10], name: 'Wind at typical CF', mode: 'markers', marker: { color: '#1f9d55', size: 11 } }
+    { x: xs, y: wind, name: 'Wind', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Wind</extra>', line: { color: '#1f9d55', width: 3 } },
+    { x: xs, y: gas, name: 'Gas (CCGT)', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Gas</extra>', line: { color: '#d9480f', width: 3 } },
+    { x: [v.w_cf], y: [wAtCF / 10], name: 'Wind at typical CF', mode: 'markers', hovertemplate: '%{y:.2f}p/kWh<extra>Wind at typical CF</extra>', marker: { color: '#1f9d55', size: 11 } }
   ];
   const shapes = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
   const layout = {
     margin: { t: 30, r: 20, b: 55, l: 65 },
-    xaxis: { title: 'Utilisation / capacity factor (%)' },
-    yaxis: { title: 'Generation cost of electricity (p/kWh)', rangemode: 'tozero' },
+    xaxis: { title: 'Utilisation / capacity factor (%)', fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot' },
+    yaxis: { title: 'Generation cost of electricity (p/kWh)', rangemode: 'tozero', fixedrange: true },
     legend: { orientation: 'h', y: 1.08 },
-    shapes, hovermode: 'x unified'
+    shapes, hovermode: 'x unified', dragmode: false
   };
   if (v.y_max > 0) layout.yaxis.range = [0, v.y_max];
-  Plotly.react('chart', traces, layout, { responsive: true, displaylogo: false });
+  Plotly.react('chart', traces, layout, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
 
   const f = n => (n / 10).toFixed(2) + 'p';   // £/MWh -> p/kWh
   el('summary').innerHTML =
