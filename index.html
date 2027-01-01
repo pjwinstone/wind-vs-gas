@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wind vs gas: cost of electricity (p/kWh) by utilisation</title>
+<title>Wind vs gas: system analysis & levelised cost (p/kWh)</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
   body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 16px; color: #222; background: #fafafa; }
   h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 24px 0 8px; border-bottom: 2px solid #ddd; padding-bottom: 4px; }
   p.sub { margin: 0 0 16px; color: #555; font-size: .9rem; }
-  .wrap { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
-  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
+  .wrap { display: grid; grid-template-columns: 350px 1fr; gap: 16px; margin-bottom: 32px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
   fieldset { border: 1px solid #ddd; border-radius: 8px; margin: 0 0 12px; padding: 8px 12px; background: #fff; }
   legend { font-weight: 600; padding: 0 4px; }
   label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; margin: 5px 0; }
@@ -20,58 +21,112 @@
   .note { font-size: .8rem; color: #666; margin-top: 12px; line-height: 1.4; }
   button { margin: 4px 4px 0 0; padding: 5px 10px; font-size: .85rem; cursor: pointer; }
   code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
+  
+  /* System over a year specific styles */
+  .system-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px; }
+  @media (max-width: 1000px) { .system-charts { grid-template-columns: 1fr; } }
+  .hist-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; background: #fff; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-top: 8px; }
+  .hist-table th, .hist-table td { padding: 4px 6px; border: 1px solid #eee; }
+  .hist-table th { background: #f1f3f5; font-weight: 600; text-align: center; }
+  .hist-table input[type="range"] { width: 100%; margin: 0; padding: 0; }
+  .hist-val { font-family: monospace; display: inline-block; width: 42px; text-align: right; font-weight: bold; color: #333; }
+  .hist-charts-container { display: flex; gap: 8px; margin-bottom: 12px; }
+  @media (max-width: 600px) { .hist-charts-container { flex-direction: column; } }
 </style>
 </head>
 <body>
-<h1>Wind vs gas: levelised cost of electricity against utilisation</h1>
-<p class="sub">Change any assumption and the chart updates. Touch or hover on the chart to read off the values. "Copy link" puts the current assumptions in the URL so you can share an exact scenario.</p>
+<h1>Wind vs gas: power generation system analysis & levelised cost</h1>
+<p class="sub">Explore power system costs over a year with variable wind and demand distributions, or perform a single point LCOE analysis. "Copy link" shares all assumptions via the URL.</p>
 
+<h2>1. System over a Year Analysis</h2>
 <div class="wrap">
-<div>
-  <fieldset><legend>Finance</legend>
-    <label>Discount rate / WACC (%) <input id="wacc" type="number" step="0.1"></label>
-  </fieldset>
+  <div>
+    <fieldset><legend>System Parameters</legend>
+      <label>Average demand (GW) <input id="sys_avg_demand" type="number" step="1"></label>
+      <label>Gas backup capacity (GW) <input id="sys_gas_cap" type="number" step="1"></label>
+      <label>Installed wind capacity (GW) <input id="sys_wind_cap" type="number" step="1"></label>
+      <label>Max wind capacity for chart (GW) <input id="sys_max_wind" type="number" step="5"></label>
+    </fieldset>
+    
+    <div style="font-weight: 600; font-size: 0.85rem; margin-top: 8px;">Histogram Sliders (relative hours):</div>
+    <table class="hist-table">
+      <thead>
+        <tr>
+          <th style="width: 5%">Bin</th>
+          <th style="width: 15%">Wind CF</th>
+          <th style="width: 32%">Wind Share</th>
+          <th style="width: 16%">Demand %</th>
+          <th style="width: 32%">Demand Share</th>
+        </tr>
+      </thead>
+      <tbody id="hist-table-body"></tbody>
+    </table>
+  </div>
 
-  <fieldset><legend>Wind</legend>
-    <label>Capital cost (£/kW) <input id="w_capex" type="number" step="10"></label>
-    <label>Lifetime (years) <input id="w_life" type="number" step="1"></label>
-    <label>Fixed O&amp;M (£/kW/yr) <input id="w_fom" type="number" step="1"></label>
-    <label>Variable O&amp;M (£/MWh) <input id="w_vom" type="number" step="0.5"></label>
-    <label>Typical capacity factor (%) <input id="w_cf" type="number" step="1"></label>
-  </fieldset>
-
-  <fieldset><legend>Gas (CCGT)</legend>
-    <label>Capital cost (£/kW) <input id="g_capex" type="number" step="10"></label>
-    <label>Lifetime (years) <input id="g_life" type="number" step="1"></label>
-    <label>Fixed O&amp;M (£/kW/yr) <input id="g_fom" type="number" step="1"></label>
-    <label>Variable O&amp;M (£/MWh) <input id="g_vom" type="number" step="0.5"></label>
-    <label>Efficiency, HHV-ish (%) <input id="g_eff" type="number" step="1"></label>
-    <label>Gas price (p/therm) <input id="g_price" type="number" step="1"></label>
-    <label>Carbon price (£/tCO₂) <input id="g_carbon" type="number" step="1"></label>
-    <label>Emissions (tCO₂/MWh gas) <input id="g_ef" type="number" step="0.001"></label>
-  </fieldset>
-
-  <fieldset><legend>Chart</legend>
-    <label>Min utilisation (%) <input id="x_min" type="number" step="1"></label>
-    <label>Max utilisation (%) <input id="x_max" type="number" step="1"></label>
-    <label>Max y-axis (p/kWh, 0 = auto) <input id="y_max" type="number" step="1"></label>
-  </fieldset>
-
-  <button id="copy">Copy link with these assumptions</button>
-  <button id="reset">Reset to defaults</button>
-</div>
-
-<div>
-  <div id="chart"></div>
-  <div id="summary"></div>
-  <div class="note">
-    <b>Method.</b> Shown in pence per kWh (£/MWh ÷ 10). Cost per MWh = (capital cost × capital recovery factor + fixed O&amp;M) ÷ (8.76 × utilisation) + variable O&amp;M + fuel + carbon.
-    Capital recovery factor = r(1+r)<sup>n</sup> ÷ ((1+r)<sup>n</sup> − 1). 1 therm = 29.3071 kWh.
-    Gas fuel cost per MWh of electricity = gas £/MWh ÷ efficiency; carbon = emissions factor × carbon price ÷ efficiency.<br>
-    <b>Default numbers are example placeholders, not sourced figures.</b> Replace them with the numbers you both agree on.
-    This ignores system costs (backup, balancing, grid), curtailment, decommissioning, taxes and subsidies. It is the cost of generating the electricity, not a retail price: a household bill also adds network charges, supplier costs, policy levies and 5% VAT.
+  <div>
+    <div class="hist-charts-container">
+      <div id="wind-hist-chart" style="height: 150px; flex: 1; background: #fff; border: 1px solid #ddd; border-radius: 8px;"></div>
+      <div id="demand-hist-chart" style="height: 150px; flex: 1; background: #fff; border: 1px solid #ddd; border-radius: 8px;"></div>
+    </div>
+    
+    <div class="system-charts">
+      <div id="sys_energy_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 350px;"></div>
+      <div id="sys_cost_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 350px;"></div>
+    </div>
+    <div id="sys_summary" style="margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem;"></div>
+    <div class="note">
+      <b>System over a Year Caveats.</b> Wind output and demand are treated as mathematically independent distributions in this simplified analysis (in reality, UK winter is both windier and has higher demand, which creates correlations). The histogram model ignores chronological order, meaning it cannot model the duration of calm spells, and no energy storage is represented. Gas backup capacity is assumed sized for peak demand. All default values are illustrative placeholders, not sourced historical figures.
+    </div>
   </div>
 </div>
+
+<h2>2. Single Point Analysis (LCOE against Utilisation)</h2>
+<div class="wrap">
+  <div>
+    <fieldset><legend>Finance</legend>
+      <label>Discount rate / WACC (%) <input id="wacc" type="number" step="0.1"></label>
+    </fieldset>
+
+    <fieldset><legend>Wind</legend>
+      <label>Capital cost (£/kW) <input id="w_capex" type="number" step="10"></label>
+      <label>Lifetime (years) <input id="w_life" type="number" step="1"></label>
+      <label>Fixed O&amp;M (£/kW/yr) <input id="w_fom" type="number" step="1"></label>
+      <label>Variable O&amp;M (£/MWh) <input id="w_vom" type="number" step="0.5"></label>
+      <label>Typical capacity factor (%) <input id="w_cf" type="number" step="1"></label>
+    </fieldset>
+
+    <fieldset><legend>Gas (CCGT)</legend>
+      <label>Capital cost (£/kW) <input id="g_capex" type="number" step="10"></label>
+      <label>Lifetime (years) <input id="g_life" type="number" step="1"></label>
+      <label>Fixed O&amp;M (£/kW/yr) <input id="g_fom" type="number" step="1"></label>
+      <label>Variable O&amp;M (£/MWh) <input id="g_vom" type="number" step="0.5"></label>
+      <label>Efficiency, HHV-ish (%) <input id="g_eff" type="number" step="1"></label>
+      <label>Gas price (p/therm) <input id="g_price" type="number" step="1"></label>
+      <label>Carbon price (£/tCO₂) <input id="g_carbon" type="number" step="1"></label>
+      <label>Emissions (tCO₂/MWh gas) <input id="g_ef" type="number" step="0.001"></label>
+    </fieldset>
+
+    <fieldset><legend>Chart</legend>
+      <label>Min utilisation (%) <input id="x_min" type="number" step="1"></label>
+      <label>Max utilisation (%) <input id="x_max" type="number" step="1"></label>
+      <label>Max y-axis (p/kWh, 0 = auto) <input id="y_max" type="number" step="1"></label>
+    </fieldset>
+
+    <button id="copy">Copy link with these assumptions</button>
+    <button id="reset">Reset to defaults</button>
+  </div>
+
+  <div>
+    <div id="chart"></div>
+    <div id="summary"></div>
+    <div class="note">
+      <b>Method.</b> Shown in pence per kWh (£/MWh ÷ 10). Cost per MWh = (capital cost × capital recovery factor + fixed O&amp;M) ÷ (8.76 × utilisation) + variable O&amp;M + fuel + carbon.
+      Capital recovery factor = r(1+r)<sup>n</sup> ÷ ((1+r)<sup>n</sup> − 1). 1 therm = 29.3071 kWh.
+      Gas fuel cost per MWh of electricity = gas £/MWh ÷ efficiency; carbon = emissions factor × carbon price ÷ efficiency.<br>
+      <b>Default numbers are example placeholders, not sourced figures.</b> Replace them with the numbers you both agree on.
+      This ignores system costs (backup, balancing, grid), curtailment, decommissioning, taxes and subsidies. It is the cost of generating the electricity, not a retail price: a household bill also adds network charges, supplier costs, policy levies and 5% VAT.
+    </div>
+  </div>
 </div>
 
 <script>
@@ -79,29 +134,369 @@ const DEFAULTS = {
   wacc: 7,
   w_capex: 1400, w_life: 25, w_fom: 30, w_vom: 5, w_cf: 30,
   g_capex: 800, g_life: 25, g_fom: 15, g_vom: 3, g_eff: 55, g_price: 90, g_carbon: 50, g_ef: 0.184,
-  x_min: 5, x_max: 95, y_max: 0
+  x_min: 5, x_max: 95, y_max: 0,
+  sys_avg_demand: 30,
+  sys_gas_cap: 45,
+  sys_wind_cap: 30,
+  sys_max_wind: 100
 };
+
+const WIND_DEFAULTS = [12, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3];
+WIND_DEFAULTS.forEach((v, i) => {
+  DEFAULTS[`w_bin_${i}`] = v;
+});
+
+const DEMAND_DEFAULTS = [2, 4, 7, 10, 13, 15, 15, 13, 9, 6, 4, 2];
+DEMAND_DEFAULTS.forEach((v, i) => {
+  DEFAULTS[`d_bin_${i}`] = v;
+});
+
 const ids = Object.keys(DEFAULTS);
 const el = id => document.getElementById(id);
 const THERM_MWH = 0.0293071;
 
+const WIND_MIDPOINTS = [3.75, 11.25, 18.75, 26.25, 33.75, 41.25, 48.75, 56.25, 63.75, 71.25, 78.75, 86.25];
+const DEMAND_MIDPOINTS = [63.75, 71.25, 78.75, 86.25, 93.75, 101.25, 108.75, 116.25, 123.75, 131.25, 138.75, 146.25];
+
+const commonHistLayout = {
+  margin: { t: 25, r: 10, b: 25, l: 35 },
+  xaxis: { fixedrange: true },
+  yaxis: { fixedrange: true, ticksuffix: '%' },
+  hovermode: 'x',
+  dragmode: false,
+  showlegend: false,
+  font: { size: 9 }
+};
+
+function createHistogramSlidersTable() {
+  const tbody = el('hist-table-body');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const wind_cf = WIND_MIDPOINTS[i];
+    const demand_pct = DEMAND_MIDPOINTS[i];
+    
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td style="text-align: center; font-weight: bold;">${i + 1}</td>
+      <td style="text-align: center;">${wind_cf.toFixed(1)}%</td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <input id="w_bin_${i}" type="range" min="0" max="30" step="0.5" style="flex: 1; min-width: 50px;">
+          <span id="w_bin_${i}_val" class="hist-val">0.0%</span>
+        </div>
+      </td>
+      <td style="text-align: center;">${demand_pct.toFixed(1)}%</td>
+      <td>
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <input id="d_bin_${i}" type="range" min="0" max="30" step="0.5" style="flex: 1; min-width: 50px;">
+          <span id="d_bin_${i}_val" class="hist-val">0.0%</span>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(row);
+  }
+}
+
+// Create sliders table first so elements are in DOM before load() runs
+createHistogramSlidersTable();
+
 function load() {
   const h = new URLSearchParams(location.hash.slice(1));
-  ids.forEach(id => { el(id).value = h.has(id) ? h.get(id) : DEFAULTS[id]; });
+  ids.forEach(id => {
+    const val = h.has(id) ? h.get(id) : DEFAULTS[id];
+    const element = el(id);
+    if (element) {
+      element.value = val;
+    }
+  });
 }
-function vals() { const v = {}; ids.forEach(id => v[id] = parseFloat(el(id).value) || 0); return v; }
-function crf(r, n) { r = r / 100; if (r === 0) return 1 / n; const f = Math.pow(1 + r, n); return r * f / (f - 1); }
+
+function vals() {
+  const v = {};
+  ids.forEach(id => {
+    const element = el(id);
+    v[id] = element ? parseFloat(element.value) || 0 : DEFAULTS[id];
+  });
+  return v;
+}
+
+function crf(r, n) {
+  r = r / 100;
+  if (r === 0) return 1 / n;
+  const f = Math.pow(1 + r, n);
+  return r * f / (f - 1);
+}
 
 function lcoe(capex, life, fom, vom, running, r, cf) {
   const annual = capex * crf(r, life) + fom;          // £ per kW per year
   return annual / (8.76 * cf) + vom + running;         // £/MWh
 }
 
+function runSystemModel(W, avgDemand, gasCap, w_norm, d_norm, D_levels, fuel, carbon, v) {
+  let E_D = 0, E_U = 0, E_C = 0, E_G = 0;
+  for (let i = 0; i < 12; i++) {
+    const CF_i = WIND_MIDPOINTS[i] / 100;
+    const w_prob = w_norm[i];
+    for (let j = 0; j < 12; j++) {
+      const d_prob = d_norm[j];
+      const p = w_prob * d_prob;
+      const hours = p * 8760;
+      
+      const D = D_levels[j];
+      const A = W * CF_i;
+      const U = Math.min(A, D);
+      const C = A - U;
+      const G = D - U;
+      
+      E_D += D * hours * 1000;
+      E_U += U * hours * 1000;
+      E_C += C * hours * 1000;
+      E_G += G * hours * 1000;
+    }
+  }
+  
+  const gasUtil = gasCap > 0 ? E_G / (gasCap * 8760 * 1000) : 0;
+  
+  const CRF_w = crf(v.wacc, v.w_life);
+  const CRF_g = crf(v.wacc, v.g_life);
+  
+  const annualCost = W * 1e6 * (v.w_capex * CRF_w + v.w_fom) + 
+                     v.w_vom * E_U + 
+                     gasCap * 1e6 * (v.g_capex * CRF_g + v.g_fom) + 
+                     (v.g_vom + fuel + carbon) * E_G;
+                     
+  const systemCost = annualCost / E_D / 10;
+  
+  return {
+    E_D, E_U, E_C, E_G,
+    gasUtil,
+    systemCost,
+    windShare: E_D > 0 ? (E_U / E_D) * 100 : 0,
+    curtailmentPct: (E_U + E_C) > 0 ? (E_C / (E_U + E_C)) * 100 : 0
+  };
+}
+
 function draw() {
   const v = vals();
+  
+  // 1. Calculate histograms normalization
+  let w_sum = 0;
+  const w_raw = [];
+  for (let i = 0; i < 12; i++) {
+    const val = parseFloat(el(`w_bin_${i}`).value) || 0;
+    w_raw.push(val);
+    w_sum += val;
+  }
+  const w_norm = w_raw.map(v => w_sum > 0 ? v / w_sum : 1 / 12);
+
+  let d_sum = 0;
+  const d_raw = [];
+  for (let j = 0; j < 12; j++) {
+    const val = parseFloat(el(`d_bin_${j}`).value) || 0;
+    d_raw.push(val);
+    d_sum += val;
+  }
+  const d_norm = d_raw.map(v => d_sum > 0 ? v / d_sum : 1 / 12);
+
+  // 2. Update display text for the sliders
+  for (let i = 0; i < 12; i++) {
+    el(`w_bin_${i}_val`).textContent = (w_norm[i] * 100).toFixed(1) + '%';
+    el(`d_bin_${i}_val`).textContent = (d_norm[i] * 100).toFixed(1) + '%';
+  }
+
+  // 3. Render/update small histograms
+  Plotly.react('wind-hist-chart', [{
+    x: WIND_MIDPOINTS,
+    y: w_norm.map(v => v * 100),
+    type: 'bar',
+    marker: { color: '#1f9d55' },
+    hovertemplate: '%{x:.2f}% CF: %{y:.1f}% of hours<extra></extra>'
+  }], {
+    ...commonHistLayout,
+    title: { text: 'Wind CF Distribution', font: { size: 11 } },
+    xaxis: { ...commonHistLayout.xaxis, title: 'Capacity Factor (%)' }
+  }, { responsive: true, displaylogo: false, displayModeBar: false });
+
+  Plotly.react('demand-hist-chart', [{
+    x: DEMAND_MIDPOINTS,
+    y: d_norm.map(v => v * 100),
+    type: 'bar',
+    marker: { color: '#4a5568' },
+    hovertemplate: '%{x:.2f}% of avg: %{y:.1f}% of hours<extra></extra>'
+  }], {
+    ...commonHistLayout,
+    title: { text: 'Demand Distribution', font: { size: 11 } },
+    xaxis: { ...commonHistLayout.xaxis, title: '% of Average Demand' }
+  }, { responsive: true, displaylogo: false, displayModeBar: false });
+
+  // 4. Run calculations for current wind capacity
   const gasMWh = v.g_price / 100 / THERM_MWH;          // £/MWh thermal
   const eff = v.g_eff / 100;
-  const fuel = gasMWh / eff, carbon = v.g_ef * v.g_carbon / eff;
+  const fuel = gasMWh / eff;
+  const carbon = v.g_ef * v.g_carbon / eff;
+
+  const mu_D = d_norm.reduce((sum, d, j) => sum + d * DEMAND_MIDPOINTS[j], 0) || 100;
+  const D_levels = DEMAND_MIDPOINTS.map(m => v.sys_avg_demand * m / mu_D);
+
+  const res_current = runSystemModel(v.sys_wind_cap, v.sys_avg_demand, v.sys_gas_cap, w_norm, d_norm, D_levels, fuel, carbon, v);
+  
+  const E_D_TWh = res_current.E_D / 1e6;
+  const E_U_TWh = res_current.E_U / 1e6;
+  const E_G_TWh = res_current.E_G / 1e6;
+  const E_C_TWh = res_current.E_C / 1e6;
+
+  // Plot Chart A: Annual Energy Breakdown
+  const tracesA = [
+    {
+      x: ['Demand', 'System Energy'],
+      y: [E_D_TWh, 0],
+      name: 'Demand',
+      type: 'bar',
+      marker: { color: '#4a5568' },
+      hovertemplate: '%{y:.2f} TWh/yr<extra>Demand</extra>'
+    },
+    {
+      x: ['Demand', 'System Energy'],
+      y: [0, E_U_TWh],
+      name: 'Wind Used',
+      type: 'bar',
+      marker: { color: '#1f9d55' },
+      hovertemplate: '%{y:.2f} TWh/yr<extra>Wind Used</extra>'
+    },
+    {
+      x: ['Demand', 'System Energy'],
+      y: [0, E_G_TWh],
+      name: 'Gas Backup',
+      type: 'bar',
+      marker: { color: '#d9480f' },
+      hovertemplate: '%{y:.2f} TWh/yr<extra>Gas Backup</extra>'
+    },
+    {
+      x: ['Demand', 'System Energy'],
+      y: [0, E_C_TWh],
+      name: 'Curtailed Wind',
+      type: 'bar',
+      marker: { color: '#adb5bd' },
+      hovertemplate: '%{y:.2f} TWh/yr<extra>Curtailed Wind</extra>'
+    }
+  ];
+
+  const layoutA = {
+    title: { text: 'Annual Energy Breakdown', font: { size: 12, color: '#333' } },
+    margin: { t: 40, r: 20, b: 40, l: 50 },
+    barmode: 'stack',
+    yaxis: { title: 'Energy (TWh/yr)', rangemode: 'tozero', fixedrange: true },
+    xaxis: { fixedrange: true },
+    legend: { orientation: 'h', y: 1.15, font: { size: 9 } },
+    hovermode: 'x unified',
+    dragmode: false
+  };
+
+  Plotly.react('sys_energy_chart', tracesA, layoutA, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
+
+  // 5. Run loop for Wind capacity range
+  const wind_caps = [];
+  const system_costs = [];
+  const gas_utils = [];
+  const wind_shares = [];
+  let min_cost = Infinity;
+  let optimal_wind = 0;
+
+  const max_w = Math.max(1, v.sys_max_wind);
+  for (let W = 0; W <= max_w; W += 1) {
+    wind_caps.push(W);
+    const res = runSystemModel(W, v.sys_avg_demand, v.sys_gas_cap, w_norm, d_norm, D_levels, fuel, carbon, v);
+    system_costs.push(res.systemCost);
+    gas_utils.push(res.gasUtil * 100);
+    wind_shares.push(res.windShare);
+    
+    if (res.systemCost < min_cost) {
+      min_cost = res.systemCost;
+      optimal_wind = W;
+    }
+  }
+
+  // Plot Chart B: Cost & Utilisation vs Wind Capacity
+  const tracesB = [
+    {
+      x: wind_caps,
+      y: system_costs,
+      name: 'System Cost',
+      type: 'scatter',
+      mode: 'lines',
+      line: { color: '#2b6cb0', width: 3 },
+      yaxis: 'y1',
+      hovertemplate: '%{y:.2f}p/kWh<extra>System Cost</extra>'
+    },
+    {
+      x: wind_caps,
+      y: gas_utils,
+      name: 'Gas Utilisation',
+      type: 'scatter',
+      mode: 'lines',
+      line: { color: '#d9480f', width: 2, dash: 'dash' },
+      yaxis: 'y2',
+      hovertemplate: '%{y:.1f}%<extra>Gas Utilisation</extra>'
+    },
+    {
+      x: wind_caps,
+      y: wind_shares,
+      name: 'Wind Share',
+      type: 'scatter',
+      mode: 'lines',
+      line: { color: '#1f9d55', width: 2, dash: 'dot' },
+      yaxis: 'y2',
+      hovertemplate: '%{y:.1f}%<extra>Wind Share</extra>'
+    }
+  ];
+
+  const layoutB = {
+    title: { text: 'System Cost vs. Wind Capacity', font: { size: 12, color: '#333' } },
+    margin: { t: 40, r: 50, b: 40, l: 50 },
+    xaxis: { title: 'Installed wind capacity (GW)', fixedrange: true },
+    yaxis: { title: 'System cost (p/kWh)', rangemode: 'tozero', fixedrange: true },
+    yaxis2: { title: 'Gas util. / Wind share (%)', range: [0, 100], fixedrange: true, overlaying: 'y', side: 'right' },
+    legend: { orientation: 'h', y: 1.15, font: { size: 9 } },
+    shapes: [
+      {
+        type: 'line',
+        x0: v.sys_wind_cap,
+        x1: v.sys_wind_cap,
+        yref: 'paper',
+        y0: 0,
+        y1: 1,
+        line: { dash: 'dot', color: '#e53e3e', width: 1.5 }
+      }
+    ],
+    hovermode: 'x unified',
+    dragmode: false
+  };
+
+  Plotly.react('sys_cost_chart', tracesB, layoutB, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
+
+  // Update Summary for System Model
+  const w_share = res_current.windShare.toFixed(1);
+  const curtail_pct = res_current.curtailmentPct.toFixed(1);
+  const gas_util_pct = (res_current.gasUtil * 100).toFixed(1);
+  const sys_cost = res_current.systemCost.toFixed(2);
+  const peak_demand_val = D_levels[11].toFixed(1);
+
+  let summaryText = `At <b>${v.sys_wind_cap} GW</b> wind capacity: ` +
+    `wind share of demand is <b>${w_share}%</b>, ` +
+    `curtailment is <b>${curtail_pct}%</b> of available wind, ` +
+    `gas backup utilisation is <b>${gas_util_pct}%</b>, and ` +
+    `overall system cost is <b>${sys_cost} p/kWh</b>.<br>` +
+    `The wind capacity that minimises system cost in this range is <b>${optimal_wind} GW</b> (cost: <b>${min_cost.toFixed(2)} p/kWh</b>).<br>` +
+    `Peak demand (top bin level): <b>${peak_demand_val} GW</b>.`;
+
+  if (v.sys_gas_cap < D_levels[11]) {
+    summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas backup capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the peak demand of ${peak_demand_val} GW.</span>`;
+  }
+
+  el('sys_summary').innerHTML = summaryText;
+
+  // 6. DRAW ORIGINAL CHART AND SUMMARY
   const xs = [], wind = [], gas = [];
   for (let u = Math.max(1, v.x_min); u <= Math.min(100, v.x_max) + 1e-9; u += 0.5) {
     xs.push(u);
@@ -117,21 +512,21 @@ function draw() {
     if (d0 === 0 || d0 * d1 < 0) { cross = xs[i-1] + (xs[i]-xs[i-1]) * d0 / (d0 - d1); break; }
   }
 
-  const traces = [
+  const tracesOriginal = [
     { x: xs, y: wind, name: 'Wind', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Wind</extra>', line: { color: '#1f9d55', width: 3 } },
     { x: xs, y: gas, name: 'Gas (CCGT)', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Gas</extra>', line: { color: '#d9480f', width: 3 } },
     { x: [v.w_cf], y: [wAtCF / 10], name: 'Wind at typical CF', mode: 'markers', hovertemplate: '%{y:.2f}p/kWh<extra>Wind at typical CF</extra>', marker: { color: '#1f9d55', size: 11 } }
   ];
-  const shapes = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
-  const layout = {
+  const shapesOriginal = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
+  const layoutOriginal = {
     margin: { t: 30, r: 20, b: 55, l: 65 },
     xaxis: { title: 'Utilisation / capacity factor (%)', fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot' },
     yaxis: { title: 'Generation cost of electricity (p/kWh)', rangemode: 'tozero', fixedrange: true },
     legend: { orientation: 'h', y: 1.08 },
-    shapes, hovermode: 'x unified', dragmode: false
+    shapes: shapesOriginal, hovermode: 'x unified', dragmode: false
   };
-  if (v.y_max > 0) layout.yaxis.range = [0, v.y_max];
-  Plotly.react('chart', traces, layout, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
+  if (v.y_max > 0) layoutOriginal.yaxis.range = [0, v.y_max];
+  Plotly.react('chart', tracesOriginal, layoutOriginal, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
 
   const f = n => (n / 10).toFixed(2) + 'p';   // £/MWh -> p/kWh
   el('summary').innerHTML =
@@ -139,11 +534,17 @@ function draw() {
     `At wind's typical ${v.w_cf}% capacity factor: wind <b>${f(wAtCF)}/kWh</b>, gas at the same utilisation ${f(gAtCF)}/kWh.<br>` +
     (cross !== null ? `The lines cross at about <b>${cross.toFixed(1)}% utilisation</b>.` : `The lines don't cross in the plotted range.`);
 
+  // 7. Update URL hash
   history.replaceState(null, '', '#' + new URLSearchParams(Object.fromEntries(ids.map(id => [id, el(id).value]))).toString());
 }
 
 load();
-ids.forEach(id => el(id).addEventListener('input', draw));
+ids.forEach(id => {
+  const element = el(id);
+  if (element) {
+    element.addEventListener('input', draw);
+  }
+});
 el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
 el('reset').onclick = () => { location.hash = ''; load(); draw(); };
 draw();
