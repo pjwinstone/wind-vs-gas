@@ -26,8 +26,9 @@ The live application is hosted at [https://pjwinstone.github.io/wind-vs-gas/](ht
    - [Regenerating the Data](#regenerating-the-data)
    - [Licensing & Attribution](#licensing--attribution)
 7. [Assumptions, Limitations & Data Mismatches](#7-assumptions-limitations--data-mismatches)
-8. [Worked Example (Using Default Parameters)](#8-worked-example-using-default-parameters)
-9. [How to Contribute](#9-how-to-contribute)
+8. [Design Decisions & Why](#8-design-decisions--why)
+9. [Worked Example (Using Default Parameters)](#9-worked-example-using-default-parameters)
+10. [How to Contribute](#10-how-to-contribute)
 
 ---
 
@@ -263,6 +264,7 @@ While the deterministic 144-state model treats wind and demand as independent an
 #### 1. Seasonal Block Bootstrap
 The simulation employs a seasonal block bootstrap technique to preserve chronological correlations, short-term weather patterns (like multi-day wind droughts or diurnal demand cycles), and critical seasonal alignments (since both wind generation and electricity demand are significantly higher in winter):
 - Hourly historical data is divided into blocks of 168 hours (one full week). Each of the 14 historical years (2012–2025) has exactly 52 full weeks (indexed 0 to 51).
+- Before compiling the blocks, each week's hourly demand is normalized relative to its source year's average demand (demand / sourceYearMean) to account for the ~20% decline in UK grid demand between 2012 and 2025, preventing the artificial inflation of peak-to-average ratios when mixing weeks across eras.
 - The block pool consists of all weeks across all available historical years (2012–2025), totaling 728 weeks.
 - If no historical data is available, a default pool of 52 weeks is programmatically generated using sine waves.
 
@@ -273,8 +275,8 @@ For each of the 100 simulation runs, a synthetic year of 52 weeks (8736 hours) i
   - A week-of-year index is chosen at random within a window of `[k - 1, k, k + 1]`, wrapping around at the year ends (using modulo arithmetic to wrap week -1 to week 51, and week 52 to week 0).
   - This ensures that the synthetic week `k` is always drawn from a seasonally-relevant window (the matching calendar week, one week prior, or one week after) of a random historical year, keeping seasons aligned.
   - The corresponding 168-hour matched pair of wind capacity factors (`cf`) and demand levels (`dem`) is extracted.
-- These 52 seasonally-aligned weeks are concatenated into a synthetic year of `52 * 168 = 8736` hours of wind capacity factors (`cf_arr`) and demand levels (`dem_arr`).
-- The synthetic demand levels are rescaled to ensure their average matches `sys_avg_demand` exactly:
+- These 52 seasonally-aligned weeks are concatenated into a synthetic year of `52 * 168 = 8736` hours of wind capacity factors (`cf_arr`) and demand levels (`dem_arr`), where each week's normalized demand is scaled by the target average-demand input parameter `sys_avg_demand`.
+- The synthetic demand levels are then finally rescaled to ensure their average matches `sys_avg_demand` exactly:
   ```
   avg_dem = sum_{h=0}^{8735} (dem_arr[h]) / 8736
   scale = sys_avg_demand / avg_dem
@@ -427,7 +429,40 @@ Users should be aware of the following simplifying assumptions, boundary conditi
 
 ---
 
-## 8. Worked Example (Using Default Parameters)
+## 8. Design Decisions & Why
+
+This section explains the core design decisions built into the dashboard and the underlying models:
+
+1. **Pence per kWh (p/kWh) Cost Representation**:
+   Electricity generation costs are presented in pence per kilowatt-hour (p/kWh) to align with a retail consumer's perspective (matching domestic electricity tariffs). However, these represent the raw *generation* cost of electricity, not a final retail household bill. Retail bills are higher because they also include network distribution charges, supplier operating costs, environmental levies, and 5% VAT.
+2. **Disabled Chart Panning and Zooming**:
+   Continuous zooming and panning are disabled on the Plotly charts. This ensures that users on mobile phones can touch or hold the charts to read off hover values without accidentally shifting the chart viewport or making the page difficult to navigate.
+3. **Use of Frequency Distributions (Histograms)**:
+   Because wind capacity factors and electricity demand vary continuously throughout the year, the system model represents them using 12-bin relative frequency distributions (share of hours in each bin) rather than single annual or monthly averages. Monthly averages hide brief but critical calm spells (dunkelflaute) that are essential for evaluating backup capacity requirements.
+4. **Independence Assumption vs. Chronological Pairing**:
+   The deterministic 144-state model assumes wind output and demand are mathematically independent. While this is a useful simplification for plotting a fast, continuous baseline (the System Cost line on Chart B), the stochastic Monte Carlo simulation is the one to trust because it preserves the actual chronological paired hours from the grid data, maintaining real-world weather and demand correlations.
+5. **Precomputed Historical GB Grid Data**:
+   Actual GB power grid data from NESO and DUKES for the years 2012–2025 is precomputed and saved directly into the repository (`data/uk_data.json`) by a script rather than fetched live from APIs. This guarantees page speed, makes the application completely robust against remote API downtime, and provides an auditable, unchangeable historical record.
+6. **Weekly Block Bootstrapping**:
+   The Monte Carlo model simulates 100 synthetic years using whole-week (168-hour) blocks. Sampling whole weeks as unbroken blocks preserves the physical duration of wind calm spells and the chronological daily/weekly correlations between wind speeds and grid demand.
+7. **Weeks Drawn from All Historical Years**:
+   Synthetic weeks are drawn from the pool of *all* available historical years (2012–2025), rather than just the selected dropdown year. This ensures that the simulation captures realistic year-to-year variation and weather risk, rather than simply reshuffling a single calendar year's events.
+8. **Seasonal, Calendar-Matched Bootstrap Blocks**:
+   The block bootstrap is strictly seasonal: synthetic week `k` (where `k = 0..51`) is drawn at random only from historical weeks within a calendar-matched window of `[k - 1, k, k + 1]`. This ensures the simulation preserves seasonal characteristics, since both wind speeds and grid demand are significantly higher during winter than in summer.
+9. **Per-Year Demand Normalisation**:
+   Each week's hourly demand is normalized relative to its source year's average demand (demand / sourceYearMean) before assembling the blocks. Since GB electricity demand fell by about 20% between 2012 (~35.7 GW average) and 2025 (~28 GW average), mixing raw-GW weeks from different eras would artificially inflate the worst-case peak demand. Testing showed that this fix reduced the worst-case peak residual from ~50 GW to ~44.46 GW (at 30 GW wind and 28.51 GW average).
+10. **Worst-Year Cost Line and Unserved Demand Warnings**:
+    The optimization chart (Chart B) plots a maximum/worst-year cost curve alongside the P10–P90 ranges, and outputs the worst-case firm capacity needed and unserved-demand warnings. Because "the lights must not go out," the power system must be designed for extreme, low-probability stress events (worst-case weather and peak demand), not just median or average conditions.
+11. **Fixed, Editable Random Seed**:
+    The stochastic simulation uses a fixed, user-editable random seed (defaulting to `42`) driving a deterministic pseudo-random number generator (Mulberry32). This guarantees that simulation results are perfectly reproducible across different devices, allowing users to share and verify exact results.
+12. **Placeholder Cost Defaults**:
+    The default cost inputs (e.g., £1400/kW wind capex, £800/kW gas capex) are illustrative placeholders rather than official, sourced statistical figures. This design is intended to prevent bias and encourage debating users to research, enter, and agree on their own shared cost assumptions.
+13. **Early-Year Data Caveat (Pre-2015)**:
+    The documentation highlights an early-year data caveat for 2012–2013 where hourly capacity factors occasionally approach `98%`. This occurs because DUKES transmission capacity was recorded on Dec 31 of each year (understating active capacity earlier in the year) and NESO datasets occasionally count localized generation exceeding the DUKES baseline. Therefore, the years 2015 onwards provide the most reliable historical baseline.
+
+---
+
+## 9. Worked Example (Using Default Parameters)
 
 This worked example details how the math is resolved under the dashboard's default settings:
 
@@ -488,13 +523,12 @@ Running 100 stochastic weather years based on the seasonal weekly block bootstra
 - **Median System Cost**: `8.40 p/kWh`
 - **P90 System Cost**: `8.56 p/kWh`
 - **MAX System Cost (Worst Year)**: `8.65 p/kWh`
-- **Worst-Case Firm Capacity Needed**: `49.84 GW`
-- **Unserved Demand Warning Status**: Since the worst-case peak residual demand is `49.84 GW` and the installed gas capacity is `45.0 GW`, a warning is displayed:
-  `⚠️ Warning: Gas capacity (45.0 GW) is below the worst-case peak residual demand of 49.8 GW. Hours of unserved demand would occur!`
+- **Worst-Case Firm Capacity Needed**: `44.46 GW`
+- **Unserved Demand Warning Status**: Since the worst-case peak residual demand is `44.46 GW` and the installed gas capacity is `45.0 GW`, no warning is displayed (gas capacity is sufficient to cover the worst-case simulated hour).
 
 ---
 
-## 9. How to Contribute
+## 10. How to Contribute
 
 If you would like to improve the model or change its assumptions:
 1. Fork the repository on GitHub: [https://github.com/pjwinstone/wind-vs-gas](https://github.com/pjwinstone/wind-vs-gas)
