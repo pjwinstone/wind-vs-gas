@@ -15,7 +15,7 @@
   fieldset { border: 1px solid #ddd; border-radius: 8px; margin: 0 0 12px; padding: 8px 12px; background: #fff; }
   legend { font-weight: 600; padding: 0 4px; }
   label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; margin: 5px 0; }
-  input { width: 90px; padding: 3px 5px; font-size: .85rem; }
+  input, select { width: 90px; padding: 3px 5px; font-size: .85rem; box-sizing: border-box; }
   #chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 480px; }
   #summary { margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; }
   .note { font-size: .8rem; color: #666; margin-top: 12px; line-height: 1.4; }
@@ -41,11 +41,38 @@
 <h2>1. System over a Year Analysis</h2>
 <div class="wrap">
   <div>
+    <fieldset><legend>Load Historical UK Year</legend>
+      <label>Dataset Year: 
+        <select id="selected_year" style="width: 140px; padding: 2px;">
+          <option value="Custom">Custom (sliders)</option>
+          <option value="2025">2025</option>
+          <option value="2024">2024</option>
+          <option value="2023">2023</option>
+          <option value="2022" selected>2022</option>
+          <option value="2021">2021</option>
+          <option value="2020">2020</option>
+          <option value="2019">2019</option>
+          <option value="2018">2018</option>
+          <option value="2017">2017</option>
+          <option value="2016">2016</option>
+          <option value="2015">2015</option>
+          <option value="2014">2014</option>
+          <option value="2013">2013</option>
+          <option value="2012">2012</option>
+        </select>
+      </label>
+    </fieldset>
+
     <fieldset><legend>System Parameters</legend>
       <label>Average demand (GW) <input id="sys_avg_demand" type="number" step="1"></label>
       <label>Gas backup capacity (GW) <input id="sys_gas_cap" type="number" step="1"></label>
       <label>Installed wind capacity (GW) <input id="sys_wind_cap" type="number" step="1"></label>
       <label>Max wind capacity for chart (GW) <input id="sys_max_wind" type="number" step="5"></label>
+    </fieldset>
+
+    <fieldset><legend>Stochastic Simulation</legend>
+      <label>Random seed <input id="random_seed" type="number" step="1" value="42"></label>
+      <button id="run_mc_btn" type="button" style="margin-top: 5px; width: 100%; font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px; padding: 6px;">Run 100 Simulated Years</button>
     </fieldset>
     
     <div style="font-weight: 600; font-size: 0.85rem; margin-top: 8px;">Histogram Sliders (relative hours):</div>
@@ -70,10 +97,10 @@
     </div>
     
     <div class="system-charts">
-      <div id="sys_energy_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 350px;"></div>
-      <div id="sys_cost_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 350px;"></div>
+      <div id="sys_energy_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 380px;"></div>
+      <div id="sys_cost_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 380px;"></div>
     </div>
-    <div id="sys_summary" style="margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem;"></div>
+    <div id="sys_summary" style="margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5;"></div>
     <div class="note">
       <b>System over a Year Caveats.</b> Wind output and demand are treated as mathematically independent distributions in this simplified analysis (in reality, UK winter is both windier and has higher demand, which creates correlations). The histogram model ignores chronological order, meaning it cannot model the duration of calm spells, and no energy storage is represented. Gas backup capacity is assumed sized for peak demand. All default values are illustrative placeholders, not sourced historical figures.
     </div>
@@ -138,7 +165,9 @@ const DEFAULTS = {
   sys_avg_demand: 30,
   sys_gas_cap: 45,
   sys_wind_cap: 30,
-  sys_max_wind: 100
+  sys_max_wind: 100,
+  random_seed: 42,
+  selected_year: '2022'
 };
 
 const WIND_DEFAULTS = [12, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3];
@@ -168,6 +197,10 @@ const commonHistLayout = {
   font: { size: 9 }
 };
 
+// Global variables for historical data and Monte Carlo results
+let dbData = null;
+let mcResults = null;
+
 function createHistogramSlidersTable() {
   const tbody = el('hist-table-body');
   if (!tbody) return;
@@ -182,14 +215,14 @@ function createHistogramSlidersTable() {
       <td style="text-align: center;">${wind_cf.toFixed(1)}%</td>
       <td>
         <div style="display: flex; align-items: center; gap: 4px;">
-          <input id="w_bin_${i}" type="range" min="0" max="30" step="0.5" style="flex: 1; min-width: 50px;">
+          <input id="w_bin_${i}" type="range" min="0" max="100" step="0.5" style="flex: 1; min-width: 50px;">
           <span id="w_bin_${i}_val" class="hist-val">0.0%</span>
         </div>
       </td>
       <td style="text-align: center;">${demand_pct.toFixed(1)}%</td>
       <td>
         <div style="display: flex; align-items: center; gap: 4px;">
-          <input id="d_bin_${i}" type="range" min="0" max="30" step="0.5" style="flex: 1; min-width: 50px;">
+          <input id="d_bin_${i}" type="range" min="0" max="100" step="0.5" style="flex: 1; min-width: 50px;">
           <span id="d_bin_${i}_val" class="hist-val">0.0%</span>
         </div>
       </td>
@@ -198,7 +231,6 @@ function createHistogramSlidersTable() {
   }
 }
 
-// Create sliders table first so elements are in DOM before load() runs
 createHistogramSlidersTable();
 
 function load() {
@@ -218,6 +250,8 @@ function vals() {
     const element = el(id);
     v[id] = element ? parseFloat(element.value) || 0 : DEFAULTS[id];
   });
+  // Non-numeric elements handled separately
+  v.selected_year = el('selected_year').value;
   return v;
 }
 
@@ -274,6 +308,162 @@ function runSystemModel(W, avgDemand, gasCap, w_norm, d_norm, D_levels, fuel, ca
     systemCost,
     windShare: E_D > 0 ? (E_U / E_D) * 100 : 0,
     curtailmentPct: (E_U + E_C) > 0 ? (E_C / (E_U + E_C)) * 100 : 0
+  };
+}
+
+// Deterministic PRNG
+function mulberry32(a) {
+  return function() {
+    let t = a += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+}
+
+function runStochasticSimulation() {
+  const v = vals();
+  const rand = mulberry32(v.random_seed);
+  
+  let blockPool = [];
+  
+  if (v.selected_year !== 'Custom' && dbData && dbData[v.selected_year]) {
+    const yrData = dbData[v.selected_year];
+    const totalHours = yrData.demand.length;
+    const totalWeeks = Math.floor(totalHours / 168);
+    
+    for (let w = 0; w < totalWeeks; w++) {
+      const cfBlock = new Float32Array(168);
+      const demBlock = new Float32Array(168);
+      const offset = w * 168;
+      for (let h = 0; h < 168; h++) {
+        cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
+        demBlock[h] = yrData.demand[offset + h] / 1000.0;
+      }
+      blockPool.push({ cf: cfBlock, dem: demBlock });
+    }
+  } else {
+    const availableYears = Object.keys(dbData || {});
+    const yearsToUse = availableYears.length > 0 ? availableYears : ['2022'];
+    
+    yearsToUse.forEach(yr => {
+      const yrData = dbData && dbData[yr] ? dbData[yr] : null;
+      if (yrData) {
+        const totalHours = yrData.demand.length;
+        const totalWeeks = Math.floor(totalHours / 168);
+        for (let w = 0; w < totalWeeks; w++) {
+          const cfBlock = new Float32Array(168);
+          const demBlock = new Float32Array(168);
+          const offset = w * 168;
+          for (let h = 0; h < 168; h++) {
+            cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
+            demBlock[h] = yrData.demand[offset + h] / 1000.0;
+          }
+          blockPool.push({ cf: cfBlock, dem: demBlock });
+        }
+      }
+    });
+  }
+  
+  if (blockPool.length === 0) {
+    for (let w = 0; w < 52; w++) {
+      const cfBlock = new Float32Array(168);
+      const demBlock = new Float32Array(168);
+      for (let h = 0; h < 168; h++) {
+        cfBlock[h] = 0.35 + 0.15 * Math.sin(h * 0.1);
+        demBlock[h] = v.sys_avg_demand * (1.0 + 0.2 * Math.sin(h * 0.05));
+      }
+      blockPool.push({ cf: cfBlock, dem: demBlock });
+    }
+  }
+  
+  const syntheticYears = [];
+  const M = blockPool.length;
+  
+  for (let iter = 0; iter < 100; iter++) {
+    const cf_arr = new Float32Array(8736);
+    const dem_arr = new Float32Array(8736);
+    let dem_sum = 0.0;
+    
+    for (let w = 0; w < 52; w++) {
+      const blockIdx = Math.floor(rand() * M);
+      const block = blockPool[blockIdx];
+      const offset = w * 168;
+      for (let h = 0; h < 168; h++) {
+        const idx = offset + h;
+        cf_arr[idx] = block.cf[h];
+        dem_arr[idx] = block.dem[h];
+        dem_sum += dem_arr[idx];
+      }
+    }
+    
+    const avg_dem = dem_sum / 8736.0;
+    const scale = v.sys_avg_demand / avg_dem;
+    for (let i = 0; i < 8736; i++) {
+      dem_arr[i] *= scale;
+    }
+    
+    syntheticYears.push({ cf: cf_arr, dem: dem_arr });
+  }
+  
+  const x_points = [];
+  const mc_step = 5;
+  for (let W = 0; W <= v.sys_max_wind; W += mc_step) {
+    x_points.push(W);
+  }
+  if (x_points[x_points.length - 1] !== v.sys_max_wind) {
+    x_points.push(v.sys_max_wind);
+  }
+  
+  const gasMWh = v.g_price / 100 / THERM_MWH;
+  const eff = v.g_eff / 100;
+  const fuel = gasMWh / eff;
+  const carbon = v.g_ef * v.g_carbon / eff;
+  
+  const med_line = [];
+  const p10_line = [];
+  const p90_line = [];
+  const max_line = [];
+  
+  for (let x_idx = 0; x_idx < x_points.length; x_idx++) {
+    const W = x_points[x_idx];
+    const costs = new Float64Array(100);
+    
+    for (let iter = 0; iter < 100; iter++) {
+      const yearObj = syntheticYears[iter];
+      const cf = yearObj.cf;
+      const dem = yearObj.dem;
+      
+      let wind_used_sum = 0.0;
+      for (let h = 0; h < 8736; h++) {
+        const wind_gen = W * cf[h];
+        const d = dem[h];
+        const used = wind_gen < d ? wind_gen : d;
+        wind_used_sum += used;
+      }
+      
+      const wind_share = wind_used_sum / (v.sys_avg_demand * 8736);
+      const gas_share = 1.0 - wind_share;
+      
+      const capex_term = (v.w_capex * crf(v.wacc, v.w_life) * W + v.g_capex * crf(v.wacc, v.g_life) * v.sys_gas_cap + v.w_fom * W + v.g_fom * v.sys_gas_cap) * 1e6;
+      const var_term = v.w_vom * wind_used_sum * 1000 + (v.g_vom + fuel + carbon) * gas_share * (v.sys_avg_demand * 8736) * 1000;
+      costs[iter] = (capex_term + var_term) / (v.sys_avg_demand * 8736 * 1000) / 10;
+    }
+    
+    costs.sort();
+    p10_line.push(costs[9]);
+    med_line.push(costs[49]);
+    p90_line.push(costs[89]);
+    max_line.push(costs[99]);
+  }
+  
+  mcResults = {
+    syntheticYears,
+    x_points,
+    med_line,
+    p10_line,
+    p90_line,
+    max_line
   };
 }
 
@@ -384,11 +574,11 @@ function draw() {
 
   const layoutA = {
     title: { text: 'Annual Energy Breakdown', font: { size: 12, color: '#333' } },
-    margin: { t: 40, r: 20, b: 40, l: 50 },
+    margin: { t: 40, r: 20, b: 120, l: 50 },
     barmode: 'stack',
     yaxis: { title: 'Energy (TWh/yr)', rangemode: 'tozero', fixedrange: true },
     xaxis: { fixedrange: true },
-    legend: { orientation: 'h', y: 1.15, font: { size: 9 } },
+    legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
     hovermode: 'x unified',
     dragmode: false
   };
@@ -422,7 +612,7 @@ function draw() {
     {
       x: wind_caps,
       y: system_costs,
-      name: 'System Cost',
+      name: 'System Cost (Independent)',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#2b6cb0', width: 3 },
@@ -451,13 +641,52 @@ function draw() {
     }
   ];
 
+  // Merge Monte Carlo simulation curves to Cost Chart if available
+  if (mcResults) {
+    // Median
+    tracesB.push({
+      x: mcResults.x_points,
+      y: mcResults.med_line,
+      name: 'Monte Carlo Median',
+      type: 'scatter',
+      mode: 'lines',
+      line: { color: '#10b981', width: 2.5 },
+      yaxis: 'y1',
+      hovertemplate: '%{y:.2f}p/kWh<extra>MC Median</extra>'
+    });
+    
+    // Range P10-P90
+    tracesB.push({
+      x: [...mcResults.x_points, ...[...mcResults.x_points].reverse()],
+      y: [...mcResults.p90_line, ...[...mcResults.p10_line].reverse()],
+      fill: 'toself',
+      fillcolor: 'rgba(16, 185, 129, 0.12)',
+      line: { color: 'transparent' },
+      name: 'P10 - P90 Stochastic Range',
+      showlegend: true,
+      yaxis: 'y1'
+    });
+    
+    // MAX cost line (prominent red/dark line)
+    tracesB.push({
+      x: mcResults.x_points,
+      y: mcResults.max_line,
+      name: 'Monte Carlo MAX (Worst Year)',
+      type: 'scatter',
+      mode: 'lines',
+      line: { color: '#ef4444', width: 3 },
+      yaxis: 'y1',
+      hovertemplate: '%{y:.2f}p/kWh<extra>MC MAX</extra>'
+    });
+  }
+
   const layoutB = {
     title: { text: 'System Cost vs. Wind Capacity', font: { size: 12, color: '#333' } },
-    margin: { t: 40, r: 50, b: 40, l: 50 },
+    margin: { t: 40, r: 50, b: 120, l: 50 },
     xaxis: { title: 'Installed wind capacity (GW)', fixedrange: true },
     yaxis: { title: 'System cost (p/kWh)', rangemode: 'tozero', fixedrange: true },
     yaxis2: { title: 'Gas util. / Wind share (%)', range: [0, 100], fixedrange: true, overlaying: 'y', side: 'right' },
-    legend: { orientation: 'h', y: 1.15, font: { size: 9 } },
+    legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
     shapes: [
       {
         type: 'line',
@@ -494,6 +723,80 @@ function draw() {
     summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas backup capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the peak demand of ${peak_demand_val} GW.</span>`;
   }
 
+  // Append Monte Carlo Summary if available
+  if (mcResults && mcResults.syntheticYears) {
+    const cur_costs = [];
+    const cur_gas_utils = [];
+    const cur_curtailments = [];
+    const cur_peak_residuals = [];
+    
+    for (let iter = 0; iter < 100; iter++) {
+      const yearObj = mcResults.syntheticYears[iter];
+      const cf = yearObj.cf;
+      const dem = yearObj.dem;
+      
+      let wind_gen_sum = 0.0;
+      let wind_used_sum = 0.0;
+      let max_residual = 0.0;
+      
+      for (let h = 0; h < 8736; h++) {
+        const wind_gen = v.sys_wind_cap * cf[h];
+        const d = dem[h];
+        const used = wind_gen < d ? wind_gen : d;
+        
+        wind_gen_sum += wind_gen;
+        wind_used_sum += used;
+        
+        const residual = d - used;
+        if (residual > max_residual) {
+          max_residual = residual;
+        }
+      }
+      
+      const wind_share = wind_used_sum / (v.sys_avg_demand * 8736);
+      const gas_share = 1.0 - wind_share;
+      
+      const capex_term = (v.w_capex * crf(v.wacc, v.w_life) * v.sys_wind_cap + v.g_capex * crf(v.wacc, v.g_life) * v.sys_gas_cap + v.w_fom * v.sys_wind_cap + v.g_fom * v.sys_gas_cap) * 1e6;
+      const var_term = v.w_vom * wind_used_sum * 1000 + (v.g_vom + fuel + carbon) * gas_share * (v.sys_avg_demand * 8736) * 1000;
+      const cost = (capex_term + var_term) / (v.sys_avg_demand * 8736 * 1000) / 10;
+      
+      cur_costs.push(cost);
+      cur_gas_utils.push(gas_share * v.sys_avg_demand / v.sys_gas_cap);
+      
+      const curtailed = wind_gen_sum - wind_used_sum;
+      cur_curtailments.push(wind_gen_sum > 0 ? curtailed / wind_gen_sum : 0.0);
+      cur_peak_residuals.push(max_residual);
+    }
+    
+    cur_costs.sort((a,b)=>a-b);
+    cur_gas_utils.sort((a,b)=>a-b);
+    cur_curtailments.sort((a,b)=>a-b);
+    cur_peak_residuals.sort((a,b)=>a-b);
+    
+    const p10_cost = cur_costs[9];
+    const p50_cost = cur_costs[49];
+    const p90_cost = cur_costs[89];
+    const max_cost = cur_costs[99];
+    
+    const gas_util_min = cur_gas_utils[0] * 100;
+    const gas_util_max = cur_gas_utils[99] * 100;
+    const curt_min = cur_curtailments[0] * 100;
+    const curt_max = cur_curtailments[99] * 100;
+    const max_residual_GW = cur_peak_residuals[99];
+    
+    summaryText += `<br><div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd; font-size: 0.85rem;">` +
+      `<b>Stochastic MC Outputs (100 Years):</b><br>` +
+      `• System Cost: Median <b>${p50_cost.toFixed(2)} p/kWh</b> (P10-P90: ${p10_cost.toFixed(2)}-${p90_cost.toFixed(2)}, Max: <span style="color: #e53e3e; font-weight: bold;">${max_cost.toFixed(2)} p/kWh</span>)<br>` +
+      `• Gas Utilisation Range: <b>${gas_util_min.toFixed(1)}% - ${gas_util_max.toFixed(1)}%</b><br>` +
+      `• Curtailment Range: <b>${curt_min.toFixed(1)}% - ${curt_max.toFixed(1)}%</b><br>` +
+      `• Worst-Case Firm Capacity Needed: <b>${max_residual_GW.toFixed(1)} GW</b>`;
+      
+    if (v.sys_gas_cap < max_residual_GW) {
+      summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the worst-case peak residual demand of ${max_residual_GW.toFixed(1)} GW. Hours of unserved demand would occur!</span>`;
+    }
+    summaryText += `</div>`;
+  }
+
   el('sys_summary').innerHTML = summaryText;
 
   // 6. DRAW ORIGINAL CHART AND SUMMARY
@@ -519,10 +822,10 @@ function draw() {
   ];
   const shapesOriginal = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
   const layoutOriginal = {
-    margin: { t: 30, r: 20, b: 55, l: 65 },
+    margin: { t: 30, r: 20, b: 120, l: 65 },
     xaxis: { title: 'Utilisation / capacity factor (%)', fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot' },
     yaxis: { title: 'Generation cost of electricity (p/kWh)', rangemode: 'tozero', fixedrange: true },
-    legend: { orientation: 'h', y: 1.08 },
+    legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
     shapes: shapesOriginal, hovermode: 'x unified', dragmode: false
   };
   if (v.y_max > 0) layoutOriginal.yaxis.range = [0, v.y_max];
@@ -538,16 +841,125 @@ function draw() {
   history.replaceState(null, '', '#' + new URLSearchParams(Object.fromEntries(ids.map(id => [id, el(id).value]))).toString());
 }
 
+function applyYearData(year) {
+  if (year === 'Custom' || !dbData || !dbData[year]) return;
+  const yrData = dbData[year];
+  const demand = yrData.demand;
+  const wind_cf = yrData.wind_cf;
+  const totalHours = demand.length;
+  
+  let sumDemand = 0;
+  for (let i = 0; i < totalHours; i++) {
+    sumDemand += demand[i];
+  }
+  const avgDemandMW = sumDemand / totalHours;
+  const avgDemandGW = avgDemandMW / 1000.0;
+  
+  const windBins = new Array(12).fill(0);
+  const demandBins = new Array(12).fill(0);
+  
+  for (let i = 0; i < totalHours; i++) {
+    const cf = wind_cf[i] / 10000.0;
+    let wBin = Math.floor(cf / 0.075);
+    if (wBin < 0) wBin = 0;
+    if (wBin > 11) wBin = 11;
+    windBins[wBin]++;
+    
+    const demPct = demand[i] / avgDemandMW;
+    let dBin = Math.floor((demPct - 0.60) / 0.075);
+    if (dBin < 0) dBin = 0;
+    if (dBin > 11) dBin = 11;
+    demandBins[dBin]++;
+  }
+  
+  el('sys_avg_demand').value = avgDemandGW.toFixed(2);
+  
+  for (let i = 0; i < 12; i++) {
+    const w_pct = (windBins[i] / totalHours) * 100.0;
+    const d_pct = (demandBins[i] / totalHours) * 100.0;
+    el(`w_bin_${i}`).value = w_pct.toFixed(1);
+    el(`d_bin_${i}`).value = d_pct.toFixed(1);
+  }
+}
+
+// Initialise Year selection event listener
+el('selected_year').addEventListener('change', (e) => {
+  mcResults = null;
+  applyYearData(e.target.value);
+  draw();
+});
+
+// Initialise Monte Carlo Button event listener
+el('run_mc_btn').addEventListener('click', () => {
+  const btn = el('run_mc_btn');
+  btn.disabled = true;
+  btn.textContent = 'Simulating 100 Years...';
+  
+  setTimeout(() => {
+    runStochasticSimulation();
+    btn.disabled = false;
+    btn.textContent = 'Run 100 Simulated Years';
+    draw();
+  }, 50);
+});
+
+// Auto-switch load year dropdown to Custom when user manually shifts any slider
+for (let i = 0; i < 12; i++) {
+  el(`w_bin_${i}`).addEventListener('input', () => {
+    el('selected_year').value = 'Custom';
+  });
+  el(`d_bin_${i}`).addEventListener('input', () => {
+    el('selected_year').value = 'Custom';
+  });
+}
+
+// Fetch historical dataset on page boot
+async function fetchDataset() {
+  try {
+    const res = await fetch('data/uk_data.json');
+    if (!res.ok) throw new Error("Fetch failed");
+    dbData = await res.json();
+    console.log("Successfully loaded public historical UK grid data.");
+    
+    // Apply selected year on load if not custom
+    const v = vals();
+    if (v.selected_year !== 'Custom') {
+      applyYearData(v.selected_year);
+      draw();
+    }
+  } catch(e) {
+    console.warn("Could not load public historical data, fallback in action:", e);
+  }
+}
+
 load();
+
+const inputs_that_invalidate_mc = [
+  'selected_year', 'random_seed', 'sys_avg_demand', 'sys_max_wind'
+];
+for (let i = 0; i < 12; i++) {
+  inputs_that_invalidate_mc.push(`w_bin_${i}`);
+  inputs_that_invalidate_mc.push(`d_bin_${i}`);
+}
+
 ids.forEach(id => {
   const element = el(id);
   if (element) {
-    element.addEventListener('input', draw);
+    element.addEventListener('input', () => {
+      if (inputs_that_invalidate_mc.includes(id)) {
+        mcResults = null;
+      }
+      draw();
+    });
   }
 });
+
 el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
-el('reset').onclick = () => { location.hash = ''; load(); draw(); };
-draw();
+el('reset').onclick = () => { location.hash = ''; load(); mcResults = null; applyYearData('2022'); draw(); };
+
+fetchDataset().then(() => {
+  draw();
+});
 </script>
 </body>
 </html>
