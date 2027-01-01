@@ -326,47 +326,31 @@ function runStochasticSimulation() {
   const v = vals();
   const rand = mulberry32(v.random_seed);
   
-  let blockPool = [];
+  let yearPools = [];
+  const availableYears = Object.keys(dbData || {});
   
-  if (v.selected_year !== 'Custom' && dbData && dbData[v.selected_year]) {
-    const yrData = dbData[v.selected_year];
-    const totalHours = yrData.demand.length;
-    const totalWeeks = Math.floor(totalHours / 168);
-    
-    for (let w = 0; w < totalWeeks; w++) {
-      const cfBlock = new Float32Array(168);
-      const demBlock = new Float32Array(168);
-      const offset = w * 168;
-      for (let h = 0; h < 168; h++) {
-        cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
-        demBlock[h] = yrData.demand[offset + h] / 1000.0;
-      }
-      blockPool.push({ cf: cfBlock, dem: demBlock });
-    }
-  } else {
-    const availableYears = Object.keys(dbData || {});
-    const yearsToUse = availableYears.length > 0 ? availableYears : ['2022'];
-    
-    yearsToUse.forEach(yr => {
-      const yrData = dbData && dbData[yr] ? dbData[yr] : null;
-      if (yrData) {
-        const totalHours = yrData.demand.length;
-        const totalWeeks = Math.floor(totalHours / 168);
-        for (let w = 0; w < totalWeeks; w++) {
-          const cfBlock = new Float32Array(168);
-          const demBlock = new Float32Array(168);
-          const offset = w * 168;
-          for (let h = 0; h < 168; h++) {
-            cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
-            demBlock[h] = yrData.demand[offset + h] / 1000.0;
-          }
-          blockPool.push({ cf: cfBlock, dem: demBlock });
+  availableYears.forEach(yr => {
+    const yrData = dbData && dbData[yr] ? dbData[yr] : null;
+    if (yrData) {
+      let weeks = [];
+      const totalHours = yrData.demand.length;
+      const totalWeeks = Math.floor(totalHours / 168);
+      for (let w = 0; w < totalWeeks; w++) {
+        const cfBlock = new Float32Array(168);
+        const demBlock = new Float32Array(168);
+        const offset = w * 168;
+        for (let h = 0; h < 168; h++) {
+          cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
+          demBlock[h] = yrData.demand[offset + h] / 1000.0;
         }
+        weeks.push({ cf: cfBlock, dem: demBlock });
       }
-    });
-  }
+      yearPools.push(weeks);
+    }
+  });
   
-  if (blockPool.length === 0) {
+  if (yearPools.length === 0) {
+    let weeks = [];
     for (let w = 0; w < 52; w++) {
       const cfBlock = new Float32Array(168);
       const demBlock = new Float32Array(168);
@@ -374,22 +358,26 @@ function runStochasticSimulation() {
         cfBlock[h] = 0.35 + 0.15 * Math.sin(h * 0.1);
         demBlock[h] = v.sys_avg_demand * (1.0 + 0.2 * Math.sin(h * 0.05));
       }
-      blockPool.push({ cf: cfBlock, dem: demBlock });
+      weeks.push({ cf: cfBlock, dem: demBlock });
     }
+    yearPools.push(weeks);
   }
   
   const syntheticYears = [];
-  const M = blockPool.length;
+  const numYears = yearPools.length;
   
   for (let iter = 0; iter < 100; iter++) {
     const cf_arr = new Float32Array(8736);
     const dem_arr = new Float32Array(8736);
     let dem_sum = 0.0;
     
-    for (let w = 0; w < 52; w++) {
-      const blockIdx = Math.floor(rand() * M);
-      const block = blockPool[blockIdx];
-      const offset = w * 168;
+    for (let k = 0; k < 52; k++) {
+      const yrIdx = Math.floor(rand() * numYears);
+      const options = [(k - 1 + 52) % 52, k, (k + 1) % 52];
+      const weekIdx = options[Math.floor(rand() * 3)];
+      
+      const block = yearPools[yrIdx][weekIdx];
+      const offset = k * 168;
       for (let h = 0; h < 168; h++) {
         const idx = offset + h;
         cf_arr[idx] = block.cf[h];
