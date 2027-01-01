@@ -260,17 +260,20 @@ The model loops through installed wind capacities (`W`) from `0` to `sys_max_win
 ### Stochastic Monte Carlo Simulation
 While the deterministic 144-state model treats wind and demand as independent and ignores hourly chronological sequences, the stochastic simulation captures chronological structures and inter-year variability.
 
-#### 1. Weekly Block Bootstrap
-The simulation employs a weekly block bootstrap technique to preserve short-term weather patterns and chronological correlations (such as multi-day wind droughts or diurnal demand cycles):
-- Hourly historical data is divided into blocks of 168 hours (one full week).
-- If an individual historical year is selected, the pool contains the 52 weeks of that year.
-- If "Custom (sliders)" is selected, the blocks from all historical years (2012–2025) are pooled together (`14 years * 52 weeks = 728 weeks`).
+#### 1. Seasonal Block Bootstrap
+The simulation employs a seasonal block bootstrap technique to preserve chronological correlations, short-term weather patterns (like multi-day wind droughts or diurnal demand cycles), and critical seasonal alignments (since both wind generation and electricity demand are significantly higher in winter):
+- Hourly historical data is divided into blocks of 168 hours (one full week). Each of the 14 historical years (2012–2025) has exactly 52 full weeks (indexed 0 to 51).
+- The block pool consists of all weeks across all available historical years (2012–2025), totaling 728 weeks.
 - If no historical data is available, a default pool of 52 weeks is programmatically generated using sine waves.
 
 #### 2. Synthetic Year Generation
-For each of the 100 simulation runs:
-- 52 weeks are sampled at random with replacement from the block pool using a deterministic pseudo-random number generator (Mulberry32).
-- These 52 weeks are concatenated into a synthetic year of `52 * 168 = 8736` hours of wind capacity factors (`cf_arr`) and demand levels (`dem_arr`).
+For each of the 100 simulation runs, a synthetic year of 52 weeks (8736 hours) is built using calendar-matched, seasonally-aligned bootstrap weeks:
+- For each synthetic week index `k` from `0` to `51`:
+  - A random historical year is selected from all available years (2012–2025).
+  - A week-of-year index is chosen at random within a window of `[k - 1, k, k + 1]`, wrapping around at the year ends (using modulo arithmetic to wrap week -1 to week 51, and week 52 to week 0).
+  - This ensures that the synthetic week `k` is always drawn from a seasonally-relevant window (the matching calendar week, one week prior, or one week after) of a random historical year, keeping seasons aligned.
+  - The corresponding 168-hour matched pair of wind capacity factors (`cf`) and demand levels (`dem`) is extracted.
+- These 52 seasonally-aligned weeks are concatenated into a synthetic year of `52 * 168 = 8736` hours of wind capacity factors (`cf_arr`) and demand levels (`dem_arr`).
 - The synthetic demand levels are rescaled to ensure their average matches `sys_avg_demand` exactly:
   ```
   avg_dem = sum_{h=0}^{8735} (dem_arr[h]) / 8736
@@ -315,9 +318,9 @@ A vertical stacked bar chart that visually audits energy balances:
 
 ### Chart B: System Cost vs. Wind Capacity
 Analyzes system economics as wind capacity scales from 0 to `sys_max_wind` GW:
-- **System Cost (solid blue line)**: The levelised system cost (p/kWh, left axis) under the deterministic independent model.
-- **Gas Utilisation (dashed orange line)**: The capacity factor of the gas fleet (%, right axis).
-- **Wind Share (dotted green line)**: The percentage of annual demand met by wind (%, right axis).
+- **System Cost (solid blue line)**: The levelised system cost (p/kWh, left axis) under the deterministic independent model, which uses the specific selected year's distributions (or manual custom slider settings).
+- **Gas Utilisation (dashed orange line)**: The capacity factor of the gas fleet (%, right axis) under the deterministic selected year's model.
+- **Wind Share (dotted green line)**: The percentage of annual demand met by wind (%, right axis) under the deterministic selected year's model.
 - **Red Dotted Vertical Line**: Highlights the current selected wind capacity (`sys_wind_cap`).
 - **Monte Carlo Overlay**: If the stochastic simulation is run, three additional series appear:
   - **MC Median (solid green line)**: The median system cost across the 100 simulated years.
@@ -468,26 +471,26 @@ This worked example details how the math is resolved under the dashboard's defau
     = 66.486 / 618.1257 = 0.10756 (or 10.76% capacity factor)
   ```
 
-### 3. Deterministic System Model (Year: 2022, Wind: 30 GW, Gas Backup: 45 GW, Average Demand: 30 GW)
-Loading the 2022 historical grid profile into the 144-state deterministic model:
-- **Total System Demand**: `249.79 TWh`
-- **Wind Dispatched**: `92.08 TWh` (meeting `36.86%` of demand)
-- **Gas Generation**: `157.72 TWh` (meeting `63.14%` of demand)
+### 3. Deterministic System Model (Year: 2022, Wind: 30 GW, Gas Backup: 45 GW, Average Demand: 28.51 GW)
+Loading the 2022 historical grid profile into the 144-state deterministic model (with the page's auto-applied average demand of 28.51 GW):
+- **Total System Demand**: `249.75 TWh`
+- **Wind Dispatched**: `92.08 TWh` (meeting `36.87%` of demand)
+- **Gas Generation**: `157.67 TWh` (meeting `63.13%` of demand)
 - **Curtailed Wind**: `0.24 TWh` (representing `0.26%` of total available wind energy)
-- **Gas Backup fleet Utilisation**: `40.01%`
+- **Gas Backup fleet Utilisation**: `40.00%`
 - **Overall levelised system cost**: `8.27 p/kWh`
 - **Optimal Wind Capacity**: `46 GW` (minimizing system cost to `8.05 p/kWh` under 2022 wind/demand profile)
-- **Peak Demand**: `41.79 GW`. (No warning is triggered because `sys_gas_cap (45 GW) > peak_demand (41.79 GW)`).
+- **Peak Demand**: `41.78 GW`. (No warning is triggered because `sys_gas_cap (45 GW) > peak_demand (41.78 GW)`).
 
-### 4. Stochastic Monte Carlo Simulation (Year: 2022, Wind: 30 GW, Gas Backup: 45 GW, Average Demand: 30 GW)
-Running 100 stochastic weather years based on the 2022 weekly block bootstrap:
-- **P10 System Cost**: `7.57 p/kWh` (Favorable, windy years)
-- **Median System Cost**: `7.77 p/kWh`
-- **P90 System Cost**: `8.03 p/kWh`
-- **MAX System Cost (Worst Year)**: `8.20 p/kWh`
-- **Worst-Case Firm Capacity Needed**: `45.13 GW`
-- **Unserved Demand Warning Status**: Since the worst-case peak residual demand is `45.13 GW` and the installed gas capacity is `45.0 GW`, a warning is displayed:
-  `⚠️ Warning: Gas capacity (45.0 GW) is below the worst-case peak residual demand of 45.1 GW. Hours of unserved demand would occur!`
+### 4. Stochastic Monte Carlo Simulation (Year: 2022, Wind: 30 GW, Gas Backup: 45 GW, Average Demand: 28.51 GW)
+Running 100 stochastic weather years based on the seasonal weekly block bootstrap with seed `42`:
+- **P10 System Cost**: `8.25 p/kWh` (Favorable, windy years)
+- **Median System Cost**: `8.40 p/kWh`
+- **P90 System Cost**: `8.56 p/kWh`
+- **MAX System Cost (Worst Year)**: `8.65 p/kWh`
+- **Worst-Case Firm Capacity Needed**: `49.84 GW`
+- **Unserved Demand Warning Status**: Since the worst-case peak residual demand is `49.84 GW` and the installed gas capacity is `45.0 GW`, a warning is displayed:
+  `⚠️ Warning: Gas capacity (45.0 GW) is below the worst-case peak residual demand of 49.8 GW. Hours of unserved demand would occur!`
 
 ---
 
