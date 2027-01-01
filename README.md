@@ -1,6 +1,6 @@
 # Wind vs Gas: Levelised Cost of Electricity
 
-This interactive, self-contained chart compares the levelised cost of electricity in pence per kilowatt-hour (p/kWh) of wind and gas (CCGT) against utilisation/capacity factor.
+This interactive, self-contained chart compares the levelised cost of electricity in pence per kilowatt-hour (p/kWh) of wind and gas (CCGT) against utilisation/capacity factor. Touch or hover on the chart to read off the values.
 
 Once GitHub Pages is enabled (on the `main` branch, root directory), the page is hosted at [https://pjwinstone.github.io/wind-vs-gas/](https://pjwinstone.github.io/wind-vs-gas/).
 
