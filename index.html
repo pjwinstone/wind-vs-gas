@@ -37,6 +37,7 @@
 <body>
 <h1>Wind vs gas: power generation system analysis & levelised cost</h1>
 <p class="sub">Explore power system costs over a year with variable wind and demand distributions, or perform a single point LCOE analysis. "Copy link" shares all assumptions via the URL.</p>
+<button onclick="window.open('https://github.com/pjwinstone/wind-vs-gas#readme', '_blank')" style="font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px; padding: 6px 12px; margin-bottom: 12px;">How it works</button>
 
 <h2>1. System over a Year Analysis</h2>
 <div class="wrap">
@@ -325,74 +326,68 @@ function runStochasticSimulation() {
   const v = vals();
   const rand = mulberry32(v.random_seed);
   
-  let blockPool = [];
+  let yearPools = [];
+  const availableYears = Object.keys(dbData || {});
   
-  if (v.selected_year !== 'Custom' && dbData && dbData[v.selected_year]) {
-    const yrData = dbData[v.selected_year];
-    const totalHours = yrData.demand.length;
-    const totalWeeks = Math.floor(totalHours / 168);
-    
-    for (let w = 0; w < totalWeeks; w++) {
-      const cfBlock = new Float32Array(168);
-      const demBlock = new Float32Array(168);
-      const offset = w * 168;
-      for (let h = 0; h < 168; h++) {
-        cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
-        demBlock[h] = yrData.demand[offset + h] / 1000.0;
+  availableYears.forEach(yr => {
+    const yrData = dbData && dbData[yr] ? dbData[yr] : null;
+    if (yrData) {
+      const totalHours = yrData.demand.length;
+      let yrSum = 0;
+      for (let i = 0; i < totalHours; i++) {
+        yrSum += yrData.demand[i];
       }
-      blockPool.push({ cf: cfBlock, dem: demBlock });
-    }
-  } else {
-    const availableYears = Object.keys(dbData || {});
-    const yearsToUse = availableYears.length > 0 ? availableYears : ['2022'];
-    
-    yearsToUse.forEach(yr => {
-      const yrData = dbData && dbData[yr] ? dbData[yr] : null;
-      if (yrData) {
-        const totalHours = yrData.demand.length;
-        const totalWeeks = Math.floor(totalHours / 168);
-        for (let w = 0; w < totalWeeks; w++) {
-          const cfBlock = new Float32Array(168);
-          const demBlock = new Float32Array(168);
-          const offset = w * 168;
-          for (let h = 0; h < 168; h++) {
-            cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
-            demBlock[h] = yrData.demand[offset + h] / 1000.0;
-          }
-          blockPool.push({ cf: cfBlock, dem: demBlock });
+      const yrAvgDemand = (yrSum / totalHours) / 1000.0; // average demand of source year in GW
+      
+      let weeks = [];
+      const totalWeeks = Math.floor(totalHours / 168);
+      for (let w = 0; w < totalWeeks; w++) {
+        const cfBlock = new Float32Array(168);
+        const demBlock = new Float32Array(168);
+        const offset = w * 168;
+        for (let h = 0; h < 168; h++) {
+          cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
+          demBlock[h] = (yrData.demand[offset + h] / 1000.0) / yrAvgDemand; // demand relative to source year average
         }
+        weeks.push({ cf: cfBlock, dem: demBlock });
       }
-    });
-  }
+      yearPools.push(weeks);
+    }
+  });
   
-  if (blockPool.length === 0) {
+  if (yearPools.length === 0) {
+    let weeks = [];
     for (let w = 0; w < 52; w++) {
       const cfBlock = new Float32Array(168);
       const demBlock = new Float32Array(168);
       for (let h = 0; h < 168; h++) {
         cfBlock[h] = 0.35 + 0.15 * Math.sin(h * 0.1);
-        demBlock[h] = v.sys_avg_demand * (1.0 + 0.2 * Math.sin(h * 0.05));
+        demBlock[h] = 1.0 + 0.2 * Math.sin(h * 0.05); // relative demand centered on 1.0
       }
-      blockPool.push({ cf: cfBlock, dem: demBlock });
+      weeks.push({ cf: cfBlock, dem: demBlock });
     }
+    yearPools.push(weeks);
   }
   
   const syntheticYears = [];
-  const M = blockPool.length;
+  const numYears = yearPools.length;
   
   for (let iter = 0; iter < 100; iter++) {
     const cf_arr = new Float32Array(8736);
     const dem_arr = new Float32Array(8736);
     let dem_sum = 0.0;
     
-    for (let w = 0; w < 52; w++) {
-      const blockIdx = Math.floor(rand() * M);
-      const block = blockPool[blockIdx];
-      const offset = w * 168;
+    for (let k = 0; k < 52; k++) {
+      const yrIdx = Math.floor(rand() * numYears);
+      const options = [(k - 1 + 52) % 52, k, (k + 1) % 52];
+      const weekIdx = options[Math.floor(rand() * 3)];
+      
+      const block = yearPools[yrIdx][weekIdx];
+      const offset = k * 168;
       for (let h = 0; h < 168; h++) {
         const idx = offset + h;
         cf_arr[idx] = block.cf[h];
-        dem_arr[idx] = block.dem[h];
+        dem_arr[idx] = block.dem[h] * v.sys_avg_demand; // scale relative demand by target average demand input
         dem_sum += dem_arr[idx];
       }
     }
