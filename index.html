@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wind vs gas: cost of electricity by utilisation</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 16px; color: #222; background: #fafafa; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; }
+  p.sub { margin: 0 0 16px; color: #555; font-size: .9rem; }
+  .wrap { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+  @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; } }
+  fieldset { border: 1px solid #ddd; border-radius: 8px; margin: 0 0 12px; padding: 8px 12px; background: #fff; }
+  legend { font-weight: 600; padding: 0 4px; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; margin: 5px 0; }
+  input { width: 90px; padding: 3px 5px; font-size: .85rem; }
+  #chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 480px; }
+  #summary { margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; }
+  .note { font-size: .8rem; color: #666; margin-top: 12px; line-height: 1.4; }
+  button { margin: 4px 4px 0 0; padding: 5px 10px; font-size: .85rem; cursor: pointer; }
+  code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Wind vs gas: levelised cost of electricity against utilisation</h1>
+<p class="sub">Change any assumption and the chart updates. "Copy link" puts the current assumptions in the URL so you can share an exact scenario.</p>
+
+<div class="wrap">
+<div>
+  <fieldset><legend>Finance</legend>
+    <label>Discount rate / WACC (%) <input id="wacc" type="number" step="0.1"></label>
+  </fieldset>
+
+  <fieldset><legend>Wind</legend>
+    <label>Capital cost (£/kW) <input id="w_capex" type="number" step="10"></label>
+    <label>Lifetime (years) <input id="w_life" type="number" step="1"></label>
+    <label>Fixed O&amp;M (£/kW/yr) <input id="w_fom" type="number" step="1"></label>
+    <label>Variable O&amp;M (£/MWh) <input id="w_vom" type="number" step="0.5"></label>
+    <label>Typical capacity factor (%) <input id="w_cf" type="number" step="1"></label>
+  </fieldset>
+
+  <fieldset><legend>Gas (CCGT)</legend>
+    <label>Capital cost (£/kW) <input id="g_capex" type="number" step="10"></label>
+    <label>Lifetime (years) <input id="g_life" type="number" step="1"></label>
+    <label>Fixed O&amp;M (£/kW/yr) <input id="g_fom" type="number" step="1"></label>
+    <label>Variable O&amp;M (£/MWh) <input id="g_vom" type="number" step="0.5"></label>
+    <label>Efficiency, HHV-ish (%) <input id="g_eff" type="number" step="1"></label>
+    <label>Gas price (p/therm) <input id="g_price" type="number" step="1"></label>
+    <label>Carbon price (£/tCO₂) <input id="g_carbon" type="number" step="1"></label>
+    <label>Emissions (tCO₂/MWh gas) <input id="g_ef" type="number" step="0.001"></label>
+  </fieldset>
+
+  <fieldset><legend>Chart</legend>
+    <label>Min utilisation (%) <input id="x_min" type="number" step="1"></label>
+    <label>Max utilisation (%) <input id="x_max" type="number" step="1"></label>
+    <label>Max y-axis (£/MWh, 0 = auto) <input id="y_max" type="number" step="10"></label>
+  </fieldset>
+
+  <button id="copy">Copy link with these assumptions</button>
+  <button id="reset">Reset to defaults</button>
+</div>
+
+<div>
+  <div id="chart"></div>
+  <div id="summary"></div>
+  <div class="note">
+    <b>Method.</b> Cost per MWh = (capital cost × capital recovery factor + fixed O&amp;M) ÷ (8.76 × utilisation) + variable O&amp;M + fuel + carbon.
+    Capital recovery factor = r(1+r)<sup>n</sup> ÷ ((1+r)<sup>n</sup> − 1). 1 therm = 29.3071 kWh.
+    Gas fuel cost per MWh of electricity = gas £/MWh ÷ efficiency; carbon = emissions factor × carbon price ÷ efficiency.<br>
+    <b>Default numbers are example placeholders, not sourced figures.</b> Replace them with the numbers you both agree on.
+    This ignores system costs (backup, balancing, grid), curtailment, decommissioning, taxes and subsidies.
+  </div>
+</div>
+</div>
+
+<script>
+const DEFAULTS = {
+  wacc: 7,
+  w_capex: 1400, w_life: 25, w_fom: 30, w_vom: 5, w_cf: 30,
+  g_capex: 800, g_life: 25, g_fom: 15, g_vom: 3, g_eff: 55, g_price: 90, g_carbon: 50, g_ef: 0.184,
+  x_min: 5, x_max: 95, y_max: 0
+};
+const ids = Object.keys(DEFAULTS);
+const el = id => document.getElementById(id);
+const THERM_MWH = 0.0293071;
+
+function load() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  ids.forEach(id => { el(id).value = h.has(id) ? h.get(id) : DEFAULTS[id]; });
+}
+function vals() { const v = {}; ids.forEach(id => v[id] = parseFloat(el(id).value) || 0); return v; }
+function crf(r, n) { r = r / 100; if (r === 0) return 1 / n; const f = Math.pow(1 + r, n); return r * f / (f - 1); }
+
+function lcoe(capex, life, fom, vom, running, r, cf) {
+  const annual = capex * crf(r, life) + fom;          // £ per kW per year
+  return annual / (8.76 * cf) + vom + running;         // £/MWh
+}
+
+function draw() {
+  const v = vals();
+  const gasMWh = v.g_price / 100 / THERM_MWH;          // £/MWh thermal
+  const eff = v.g_eff / 100;
+  const fuel = gasMWh / eff, carbon = v.g_ef * v.g_carbon / eff;
+  const xs = [], wind = [], gas = [];
+  for (let u = Math.max(1, v.x_min); u <= Math.min(100, v.x_max) + 1e-9; u += 0.5) {
+    xs.push(u);
+    wind.push(lcoe(v.w_capex, v.w_life, v.w_fom, v.w_vom, 0, v.wacc, u / 100));
+    gas.push(lcoe(v.g_capex, v.g_life, v.g_fom, v.g_vom, fuel + carbon, v.wacc, u / 100));
+  }
+  const wAtCF = lcoe(v.w_capex, v.w_life, v.w_fom, v.w_vom, 0, v.wacc, v.w_cf / 100);
+  const gAtCF = lcoe(v.g_capex, v.g_life, v.g_fom, v.g_vom, fuel + carbon, v.wacc, v.w_cf / 100);
+
+  let cross = null;
+  for (let i = 1; i < xs.length; i++) {
+    const d0 = wind[i-1] - gas[i-1], d1 = wind[i] - gas[i];
+    if (d0 === 0 || d0 * d1 < 0) { cross = xs[i-1] + (xs[i]-xs[i-1]) * d0 / (d0 - d1); break; }
+  }
+
+  const traces = [
+    { x: xs, y: wind, name: 'Wind', mode: 'lines', line: { color: '#1f9d55', width: 3 } },
+    { x: xs, y: gas, name: 'Gas (CCGT)', mode: 'lines', line: { color: '#d9480f', width: 3 } },
+    { x: [v.w_cf], y: [wAtCF], name: 'Wind at typical CF', mode: 'markers', marker: { color: '#1f9d55', size: 11 } }
+  ];
+  const shapes = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
+  const layout = {
+    margin: { t: 30, r: 20, b: 55, l: 65 },
+    xaxis: { title: 'Utilisation / capacity factor (%)' },
+    yaxis: { title: 'Cost of electricity (£/MWh)', rangemode: 'tozero' },
+    legend: { orientation: 'h', y: 1.08 },
+    shapes, hovermode: 'x unified'
+  };
+  if (v.y_max > 0) layout.yaxis.range = [0, v.y_max];
+  Plotly.react('chart', traces, layout, { responsive: true, displaylogo: false });
+
+  const f = n => '£' + n.toFixed(1);
+  el('summary').innerHTML =
+    `Gas running cost: fuel ${f(fuel)} + carbon ${f(carbon)} + variable O&amp;M ${f(v.g_vom)} = <b>${f(fuel + carbon + v.g_vom)}/MWh</b> before any capital.<br>` +
+    `At wind's typical ${v.w_cf}% capacity factor: wind <b>${f(wAtCF)}/MWh</b>, gas at the same utilisation ${f(gAtCF)}/MWh.<br>` +
+    (cross !== null ? `The lines cross at about <b>${cross.toFixed(1)}% utilisation</b>.` : `The lines don't cross in the plotted range.`);
+
+  history.replaceState(null, '', '#' + new URLSearchParams(Object.fromEntries(ids.map(id => [id, el(id).value]))).toString());
+}
+
+load();
+ids.forEach(id => el(id).addEventListener('input', draw));
+el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
+el('reset').onclick = () => { location.hash = ''; load(); draw(); };
+draw();
+</script>
+</body>
+</html>
