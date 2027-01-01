@@ -332,8 +332,14 @@ function runStochasticSimulation() {
   availableYears.forEach(yr => {
     const yrData = dbData && dbData[yr] ? dbData[yr] : null;
     if (yrData) {
-      let weeks = [];
       const totalHours = yrData.demand.length;
+      let yrSum = 0;
+      for (let i = 0; i < totalHours; i++) {
+        yrSum += yrData.demand[i];
+      }
+      const yrAvgDemand = (yrSum / totalHours) / 1000.0; // average demand of source year in GW
+      
+      let weeks = [];
       const totalWeeks = Math.floor(totalHours / 168);
       for (let w = 0; w < totalWeeks; w++) {
         const cfBlock = new Float32Array(168);
@@ -341,7 +347,7 @@ function runStochasticSimulation() {
         const offset = w * 168;
         for (let h = 0; h < 168; h++) {
           cfBlock[h] = yrData.wind_cf[offset + h] / 10000.0;
-          demBlock[h] = yrData.demand[offset + h] / 1000.0;
+          demBlock[h] = (yrData.demand[offset + h] / 1000.0) / yrAvgDemand; // demand relative to source year average
         }
         weeks.push({ cf: cfBlock, dem: demBlock });
       }
@@ -356,7 +362,7 @@ function runStochasticSimulation() {
       const demBlock = new Float32Array(168);
       for (let h = 0; h < 168; h++) {
         cfBlock[h] = 0.35 + 0.15 * Math.sin(h * 0.1);
-        demBlock[h] = v.sys_avg_demand * (1.0 + 0.2 * Math.sin(h * 0.05));
+        demBlock[h] = 1.0 + 0.2 * Math.sin(h * 0.05); // relative demand centered on 1.0
       }
       weeks.push({ cf: cfBlock, dem: demBlock });
     }
@@ -381,7 +387,7 @@ function runStochasticSimulation() {
       for (let h = 0; h < 168; h++) {
         const idx = offset + h;
         cf_arr[idx] = block.cf[h];
-        dem_arr[idx] = block.dem[h];
+        dem_arr[idx] = block.dem[h] * v.sys_avg_demand; // scale relative demand by target average demand input
         dem_sum += dem_arr[idx];
       }
     }
