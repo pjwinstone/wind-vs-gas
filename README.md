@@ -1,6 +1,6 @@
 # Wind vs Gas: Power Generation System Analysis & Levelised Cost
 
-**Current version: 1.8.1 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
+**Current version: 1.8.2 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
 
 This interactive, self-contained dashboard compares the generation costs of electricity in the United Kingdom under different wind and gas scenarios. Gas backup is split between a combined-cycle gas turbine and an open-cycle gas turbine. It provides a single-point levelised cost of electricity comparison as well as system-wide annual simulations. The system-wide models simulate the integration of variable wind generation and electricity demand across a full year, using both a simple yearly pattern and a random simulation. The random simulation is sometimes called a Monte Carlo simulation: the page repeats the year many times, with different weather or cost assumptions, and then reports the middle result and the worst result. The default is 1000 simulated years.
 
@@ -47,14 +47,14 @@ To use the model:
 3. Select a historical UK grid dataset year (from 2012 to 2025) or manually adjust the sliders to define custom wind capacity factor and electricity demand distributions.
 4. On the **Main** tab, edit the single parameters table. Each row has the plain-English name, central value, minimum, maximum, and units. Tap a dotted parameter name to open a short explanation. Tap the name again, or tap elsewhere, to close it. Only one explanation is open at a time.
 5. In **System settings**, choose **Vary** (Weather only / Assumptions only / Both), set **Iterations** (default 1000), then click **Run simulated years**.
-6. Share your exact configuration: click **Copy link with these assumptions**. This generates a shareable URL containing the complete set of parameters, including the open tab, encoded in the URL hash (e.g., `#wacc=7&w_capex=1400&tab=main`). Anyone opening this link will see the identical inputs, sliders, and chart curves.
-7. To revert to the default state, click the **Reset to defaults** button.
+6. Share your exact configuration: click **Copy link with these assumptions**. This generates a shareable URL containing the complete set of parameters, including the open tab and app version (`v=`), encoded in the URL hash (e.g., `#v=1.8.2&wacc=7&w_capex=1400&tab=main`). Anyone opening this link will see the identical inputs, sliders, and chart curves. A hash from an older app version (or with no `v=`) is ignored and the page starts from defaults.
+7. To revert to the default state, click **Reset to defaults** in the sticky top menu (also available under System settings).
 
 ---
 
 ## 2. Page Layout & Structure
 
-The page is a single column with three tabs. There is no left sidebar. The open tab is stored in the URL hash. The layout is meant to work on an iPhone and on an older iPad, in portrait and landscape.
+The page is a single column with three tabs. There is no left sidebar. The sticky top menu keeps action buttons (**How it works**, **Run simulation**, **Reset to defaults**) separate from a classic tab strip (**The year**, **Wind and demand**, **Cost of one plant**), with a dividing line between the two rows. The open tab is stored in the URL hash. The layout is meant to work on an iPhone and on an older iPad, in portrait and landscape.
 
 ### The year tab (default)
 Top to bottom:
@@ -553,7 +553,7 @@ This section explains the core design decisions built into the dashboard and the
 5. **Precomputed Historical GB Grid Data**:
    Actual GB power grid data from NESO and DUKES for the years 2012–2025 is precomputed and saved directly into the repository (`data/uk_data.json`) by a script rather than fetched live from APIs. This guarantees page speed, makes the application completely robust against remote API downtime, and provides an auditable, unchangeable historical record.
 5a. **Precomputed Default Simulation Results**:
-   Default-input random simulation curves, summary numbers, and the tornado are stored in `data/default_results.json` and drawn instantly on load when the current inputs match those defaults (including a URL hash that only carries defaults). The file records `app_version` and a fingerprint of the `DEFAULTS` object; if either does not match the running page, or the live inputs differ from the stored snapshot, the cache is skipped and the page waits for **Run simulation** rather than computing on every load. Editing an input never auto-runs the simulation: a sticky top menu holds **How it works**, **Run simulation**, and the tab buttons, and shows *Displayed results do not match the values set. Press Run simulation to update.* until a run finishes for the current inputs or the inputs are set back to match. Runs stay chunked and cancellable with a percent progress indicator. Regenerate with `node scripts/precompute_defaults.mjs` so the stored file always comes from `index.html`'s own model code.
+   Default-input random simulation curves, summary numbers, and the tornado are stored in `data/default_results.json` and drawn instantly on load when the current inputs match those defaults (including a same-version URL hash that only carries defaults). The file is fetched with a cache-busting `?v=APP_VERSION` query and `cache: 'no-store'`. It records `app_version` and a fingerprint of the `DEFAULTS` object; if either does not match the running page, or the live inputs differ from the stored snapshot, the cache is skipped and the page **runs the simulation once at startup** (with the progress indicator) so results always appear. After that first load, editing an input never auto-runs again: the sticky top menu holds **How it works**, **Run simulation**, and **Reset to defaults**, then the tab strip, and shows *Displayed results do not match the values set. Press Run simulation to update.* until a run finishes for the current inputs or the inputs are set back to match. The URL hash includes `v=APP_VERSION`; a missing or mismatched version clears the hash and loads defaults. Runs stay chunked and cancellable with a percent progress indicator. Regenerate with `node scripts/precompute_defaults.mjs` so the stored file always comes from `index.html`'s own model code.
 6. **Weekly Block Bootstrapping**:
    The random simulation model builds synthetic years from whole-week (168-hour) blocks (up to 200 weather years, reused across iterations). Sampling whole weeks as unbroken blocks preserves the physical duration of wind calm spells and the chronological daily/weekly correlations between wind speeds and grid demand.
 7. **Weeks Drawn from All Historical Years**:
@@ -714,6 +714,14 @@ If you would like to improve the model or change its assumptions:
 ---
 
 ## Version History (Changelog)
+
+### Version 1.8.2 (2 Jan 2027)
+- Put `v=APP_VERSION` in the URL hash. On load, a missing or mismatched hash version is ignored and cleared so old bookmarks (for example from 1.7) no longer leave inputs out of sync with `data/default_results.json`. Same-version hashes still restore saved inputs; missing keys take defaults.
+- Fetch `default_results.json` with `?v=APP_VERSION` and `cache: 'no-store'` to avoid a stale cached file whose `app_version` fails the match check.
+- If precomputed defaults cannot be applied at startup for any reason (including a shared link with non-default inputs), run the simulation automatically once with the progress indicator so results always show on load. Later input edits still only set the mismatch warning until **Run simulation**.
+- Added **Reset to defaults** to the sticky top menu bar.
+- Restyled the menu so action buttons are compact solid controls (**Run simulation** primary) and the tabs are a classic underlined / raised strip with a clear divider between the two rows; tap targets stay at least 44 px.
+- Tightened Figure 3 tornado labels and left margin / bar height at phone width, and gave Figure 2 a little more right margin so it is not clipped at 390 px.
 
 ### Version 1.8.1 (2 Jan 2027)
 - Made every Plotly chart fit the page width on phones: responsive sizing, autosize, 100% container width, and relayout on resize and tab switch.

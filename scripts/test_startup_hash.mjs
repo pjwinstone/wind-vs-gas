@@ -1,0 +1,219 @@
+/**
+ * Startup / hash / layout checks for v1.8.2.
+ * Usage: node scripts/test_startup_hash.mjs
+ */
+import { chromium } from 'playwright';
+import { createServer } from 'http';
+import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'fs';
+import { extname, join } from 'path';
+
+const root = new URL('..', import.meta.url).pathname;
+const outDir = '/opt/cursor/artifacts';
+mkdirSync(outDir, { recursive: true });
+const mime = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.json': 'application/json',
+  '.css': 'text/css',
+  '.md': 'text/markdown'
+};
+
+const server = createServer((req, res) => {
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0].split('#')[0]);
+  const filePath = join(root, urlPath === '/' ? 'index.html' : urlPath);
+  if (!filePath.startsWith(root) || !existsSync(filePath)) {
+    res.writeHead(404); res.end('not found'); return;
+  }
+  res.writeHead(200, { 'Content-Type': mime[extname(filePath)] || 'text/plain' });
+  res.end(readFileSync(filePath));
+});
+
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const { port } = server.address();
+const base = `http://127.0.0.1:${port}/`;
+
+const browser = await chromium.launch({ headless: true });
+const results = [];
+
+async function waitForReady(page, { expectMismatch = false, waitForSim = false } = {}) {
+  await page.waitForFunction(() => window.dbData && Object.keys(window.dbData).length > 0, null, { timeout: 60000 });
+  if (waitForSim) {
+    await page.waitForFunction(() => {
+      const btn = document.getElementById('run_mc_btn');
+      return !!(window.mcResults && window.mcResults.summary && btn && !btn.disabled && btn.textContent === 'Run simulation');
+    }, null, { timeout: 180000 });
+  } else {
+    // Precomputed path: mcResults applied shortly after dbData
+    await page.waitForFunction(() => !!(window.mcResults && window.mcResults.summary), null, { timeout: 30000 });
+    // Allow menubar flag to settle
+    await page.waitForTimeout(200);
+  }
+  const snap = await page.evaluate(() => {
+    const flag = document.getElementById('results_mismatch');
+    const mismatch = !!(flag && flag.className.indexOf('show') >= 0);
+    const hash = location.hash;
+    const wacc = document.getElementById('wacc').value;
+    const versionLabel = document.getElementById('app_version_label').textContent;
+    const summary = document.getElementById('sys_summary').innerText.slice(0, 200);
+    const hasMc = !!(window.mcResults && window.mcResults.summary);
+    const fetchUrl = window.__lastDefaultResultsUrl || null;
+    return { mismatch, hash, wacc, versionLabel, summary, hasMc, fetchUrl, appVersion: APP_VERSION };
+  });
+  if (expectMismatch !== snap.mismatch) {
+    throw new Error(`Expected mismatch=${expectMismatch}, got ${snap.mismatch}. hash=${snap.hash}`);
+  }
+  if (!snap.hasMc) throw new Error('mcResults missing after load');
+  return snap;
+}
+
+// Patch fetch observer via init script for cache-bust check
+async function newPage(viewport) {
+  const page = await browser.newPage({ viewport });
+  await page.addInitScript(() => {
+    const orig = window.fetch;
+    window.fetch = function(input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url);
+      if (url && String(url).indexOf('default_results.json') >= 0) {
+        window.__lastDefaultResultsUrl = String(url);
+        window.__lastDefaultResultsInit = init || null;
+      }
+      return orig.apply(this, arguments);
+    };
+  });
+  return page;
+}
+
+// 1) Bare URL
+{
+  const page = await newPage({ width: 390, height: 844 });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  const snap = await waitForReady(page, { expectMismatch: false, waitForSim: false });
+  if (!String(snap.fetchUrl || '').includes('default_results.json?v=')) {
+    throw new Error('Expected cache-busting fetch URL, got ' + snap.fetchUrl);
+  }
+  await page.screenshot({ path: join(outDir, 'v182-bare-390.png'), fullPage: false });
+  results.push({ case: 'bare-url-390', ok: true, snap });
+  await page.close();
+}
+
+// 2) Old v1.7-style hash (no v=, old params only)
+{
+  const page = await newPage({ width: 390, height: 844 });
+  const oldHash = '#wacc=7&w_capex=1400&sys_wind_cap=30&selected_year=2022&iterations=1000&vary_mode=Both&auto_gas=1';
+  await page.goto(base + oldHash, { waitUntil: 'networkidle' });
+  const snap = await waitForReady(page, { expectMismatch: false, waitForSim: false });
+  if (snap.hash && snap.hash.includes('wacc=') && !snap.hash.includes('v=1.8.2')) {
+    // After ignore+clear, draw() may rewrite a current-version hash — that is fine,
+    // but it must include v=APP_VERSION if present.
+  }
+  const hashOk = !snap.hash || snap.hash.includes('v=1.8.2') || snap.hash === '#' || snap.hash === '';
+  if (!hashOk) throw new Error('Old hash was not cleared/replaced: ' + snap.hash);
+  if (snap.wacc !== '7') throw new Error('Expected defaults after old hash clear');
+  await page.screenshot({ path: join(outDir, 'v182-old-hash-390.png'), fullPage: false });
+  results.push({ case: 'old-v17-hash', ok: true, snap: { hash: snap.hash, mismatch: snap.mismatch, hasMc: snap.hasMc } });
+  await page.close();
+}
+
+// 3) Same-version hash with one changed input → auto-run once, then no mismatch
+{
+  const page = await newPage({ width: 390, height: 844 });
+  await page.goto(base + '#v=1.8.2&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
+  const snap = await waitForReady(page, { expectMismatch: false, waitForSim: true });
+  if (snap.wacc !== '8') throw new Error('Expected wacc=8 from same-version hash, got ' + snap.wacc);
+  // Missing params should default; wacc stays 8
+  await page.screenshot({ path: join(outDir, 'v182-changed-hash-390.png'), fullPage: false });
+  // After load, changing an input should warn and NOT auto-run
+  await page.fill('#wacc', '9');
+  await page.waitForTimeout(400);
+  const afterEdit = await page.evaluate(() => {
+    const flag = document.getElementById('results_mismatch');
+    return {
+      mismatch: !!(flag && flag.className.indexOf('show') >= 0),
+      btn: document.getElementById('run_mc_btn').textContent,
+      disabled: document.getElementById('run_mc_btn').disabled
+    };
+  });
+  if (!afterEdit.mismatch) throw new Error('Expected mismatch warning after edit');
+  if (afterEdit.disabled || afterEdit.btn !== 'Run simulation') {
+    throw new Error('Simulation should not auto-run after edit: ' + JSON.stringify(afterEdit));
+  }
+  results.push({ case: 'same-version-changed-input', ok: true, snap: { wacc: snap.wacc, hasMc: snap.hasMc }, afterEdit });
+  await page.close();
+}
+
+// 4) Layout at 390: menubar styles + charts
+{
+  const page = await newPage({ width: 390, height: 1200 });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await waitForReady(page, { expectMismatch: false });
+  // Scroll to figure 2 / tornado
+  await page.evaluate(() => {
+    document.getElementById('sys_energy_chart').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v182-figure2-390.png'), fullPage: false });
+  await page.evaluate(() => {
+    document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v182-figure3-390.png'), fullPage: false });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: join(outDir, 'v182-menubar-390.png'), fullPage: false });
+
+  const styles = await page.evaluate(() => {
+    const run = document.getElementById('run_mc_btn');
+    const how = document.getElementById('how_it_works_btn');
+    const reset = document.getElementById('reset_top');
+    const tab = document.getElementById('tab_btn_main');
+    const tabInactive = document.getElementById('tab_btn_lcoe');
+    const cs = el => getComputedStyle(el);
+    return {
+      runBg: cs(run).backgroundColor,
+      howBg: cs(how).backgroundColor,
+      resetBg: cs(reset).backgroundColor,
+      runH: run.getBoundingClientRect().height,
+      tabH: tab.getBoundingClientRect().height,
+      tabBg: cs(tab).backgroundColor,
+      tabBorderBottom: cs(tab).borderBottomColor + ' ' + cs(tab).borderBottomWidth,
+      tabInactiveBg: cs(tabInactive).backgroundColor,
+      actionsBorder: getComputedStyle(document.querySelector('.menubar-actions')).borderBottomWidth,
+      energyOverflow: document.getElementById('sys_energy_chart').getBoundingClientRect().right <= window.innerWidth + 1,
+      tornadoOverflow: document.getElementById('sys_tornado_chart').getBoundingClientRect().right <= window.innerWidth + 1
+    };
+  });
+  if (styles.runH < 44 || styles.tabH < 44) throw new Error('Tap targets under 44px: ' + JSON.stringify(styles));
+  if (styles.runBg === styles.tabBg) throw new Error('Run button and tab look the same: ' + JSON.stringify(styles));
+  if (parseFloat(styles.actionsBorder) < 1) throw new Error('Missing divider under actions');
+  if (!styles.energyOverflow || !styles.tornadoOverflow) throw new Error('Chart overflows viewport: ' + JSON.stringify(styles));
+  results.push({ case: 'layout-390', ok: true, styles });
+  await page.close();
+}
+
+// 5) Layout at 768
+{
+  const page = await newPage({ width: 768, height: 1024 });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await waitForReady(page, { expectMismatch: false });
+  await page.screenshot({ path: join(outDir, 'v182-menubar-768.png'), fullPage: false });
+  const styles = await page.evaluate(() => {
+    const run = document.getElementById('run_mc_btn');
+    const tab = document.getElementById('tab_btn_main');
+    return {
+      runH: run.getBoundingClientRect().height,
+      tabH: tab.getBoundingClientRect().height,
+      runBg: getComputedStyle(run).backgroundColor,
+      tabBg: getComputedStyle(tab).backgroundColor
+    };
+  });
+  if (styles.runH < 44 || styles.tabH < 44) throw new Error('768 tap targets under 44px');
+  results.push({ case: 'layout-768', ok: true, styles });
+  await page.close();
+}
+
+await browser.close();
+server.close();
+
+writeFileSync(join(outDir, 'v182-test-results.json'), JSON.stringify(results, null, 2));
+console.log(JSON.stringify(results, null, 2));
+console.log('All startup/hash/layout checks passed.');

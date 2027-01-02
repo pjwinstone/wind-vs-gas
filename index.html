@@ -16,7 +16,8 @@
   input, select { width: 100%; max-width: 140px; min-height: 36px; padding: 4px 6px; font-size: 16px; box-sizing: border-box; }
   #chart, #sys_cost_chart, #sys_energy_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 360px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; }
   #sys_cost_chart { min-height: 420px; }
-  #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 560px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; }
+  #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 560px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; }
+  #sys_energy_chart { overflow: hidden; }
   .js-plotly-plot, .plot-container, .svg-container { width: 100% !important; max-width: 100%; }
   #summary, #sys_summary { margin: 12px 0; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5; }
   .note { font-size: .8rem; color: #666; margin-top: 8px; line-height: 1.4; }
@@ -28,29 +29,74 @@
     top: 0;
     z-index: 30;
     background: rgba(250, 250, 250, 0.97);
-    border-bottom: 1px solid #d0d7de;
-    margin: 0 -10px 12px;
-    padding: 8px 10px;
+    margin: 0 -10px 0;
+    padding: 8px 10px 0;
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
   }
-  .menubar-actions { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .menubar-actions {
+    display: -webkit-flex;
+    display: flex;
+    -webkit-flex-wrap: wrap;
+    flex-wrap: wrap;
+    -webkit-align-items: center;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 0 0 12px;
+    border-bottom: 2px solid #718096;
+  }
   .menubar-actions button {
     margin: 0;
-    -webkit-flex: 1 1 auto;
-    flex: 1 1 auto;
-    min-width: 140px;
+    -webkit-flex: 0 1 auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: .9rem;
     font-weight: 700;
+    line-height: 1.2;
     border: none;
-    border-radius: 8px;
-    background: #2b6cb0;
+    border-radius: 6px;
+    background: #4a5568;
     color: #fff;
+    box-shadow: none;
   }
+  .menubar-actions button.primary { background: #2b6cb0; }
   .menubar-actions button.secondary { background: #4a5568; }
   .menubar-actions button:disabled { opacity: 0.7; cursor: wait; }
-  .tabs { display: -webkit-flex; display: flex; margin: 0; gap: 4px; }
-  .tabs button { -webkit-flex: 1; flex: 1; margin: 0; border: 1px solid #cbd5e0; background: #fff; border-radius: 8px; font-weight: 600; }
-  .tabs button[aria-selected="true"] { background: #2b6cb0; color: #fff; border-color: #2b6cb0; }
+  .tabs {
+    display: -webkit-flex;
+    display: flex;
+    margin: 8px 0 0;
+    gap: 0;
+    padding: 0;
+    border-bottom: 1px solid #cbd5e0;
+    background: transparent;
+  }
+  .tabs button {
+    -webkit-flex: 1 1 0;
+    flex: 1 1 0;
+    margin: 0 0 -1px;
+    min-height: 44px;
+    padding: 10px 6px 8px;
+    border: none;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: #4a5568;
+    font-weight: 600;
+    font-size: .88rem;
+    line-height: 1.2;
+    box-shadow: none;
+  }
+  .tabs button[aria-selected="true"] {
+    background: transparent;
+    color: #1a202c;
+    border-bottom-color: #2b6cb0;
+    font-weight: 700;
+  }
+  .tab-panel { margin-top: 12px; }
   .results-mismatch {
     display: none;
     margin-top: 8px;
@@ -109,7 +155,8 @@
 <div class="menubar" id="menubar">
   <div class="menubar-actions">
     <button type="button" id="how_it_works_btn" class="secondary">How it works</button>
-    <button type="button" id="run_mc_btn">Run simulation</button>
+    <button type="button" id="run_mc_btn" class="primary">Run simulation</button>
+    <button type="button" id="reset_top" class="secondary">Reset to defaults</button>
   </div>
   <div class="tabs" role="tablist">
     <button type="button" id="tab_btn_main" role="tab" aria-selected="true" aria-controls="tab_main">The year</button>
@@ -282,7 +329,7 @@
 
 
 <script>
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.8.2";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -403,32 +450,58 @@ function legendBelow() {
 var TORNADO_SHORT_LABELS = {
   wacc: 'Cost of capital',
   voll: 'Lost load value',
-  w_capex: 'Wind capital cost',
-  w_life: 'Wind lifetime',
+  w_capex: 'Wind capital',
+  w_life: 'Wind life',
   w_fom: 'Wind fixed O&M',
-  w_vom: 'Wind variable O&M',
-  w_cf_uplift: 'Extra wind output',
-  g_capex: 'CCGT capital cost',
-  g_life: 'CCGT lifetime',
+  w_vom: 'Wind var O&M',
+  w_cf_uplift: 'Extra wind',
+  g_capex: 'CCGT capital',
+  g_life: 'CCGT life',
   g_fom: 'CCGT fixed O&M',
-  g_vom: 'CCGT variable O&M',
+  g_vom: 'CCGT var O&M',
   g_eff: 'CCGT efficiency',
   g_price: 'Gas price',
   g_carbon: 'Carbon price',
-  g_start: 'CCGT start cost',
-  g_cycle: 'Pattern start cost',
-  o_capex: 'OCGT capital cost',
-  o_life: 'OCGT lifetime',
+  g_start: 'CCGT start',
+  g_cycle: 'Pattern start',
+  o_capex: 'OCGT capital',
+  o_life: 'OCGT life',
   o_fom: 'OCGT fixed O&M',
-  o_vom: 'OCGT variable O&M',
+  o_vom: 'OCGT var O&M',
   o_eff: 'OCGT efficiency',
-  sys_avg_demand: 'Average demand',
+  sys_avg_demand: 'Avg demand',
   g_demand: 'Demand growth'
+};
+
+var TORNADO_NARROW_LABELS = {
+  wacc: 'WACC',
+  voll: 'VoLL',
+  w_capex: 'Wind £',
+  w_life: 'Wind life',
+  w_fom: 'Wind FOM',
+  w_vom: 'Wind VOM',
+  w_cf_uplift: 'Wind +%',
+  g_capex: 'CCGT £',
+  g_life: 'CCGT life',
+  g_fom: 'CCGT FOM',
+  g_vom: 'CCGT VOM',
+  g_eff: 'CCGT eff.',
+  g_price: 'Gas £',
+  g_carbon: 'Carbon',
+  g_start: 'CCGT start',
+  g_cycle: 'Pattern',
+  o_capex: 'OCGT £',
+  o_life: 'OCGT life',
+  o_fom: 'OCGT FOM',
+  o_vom: 'OCGT VOM',
+  o_eff: 'OCGT eff.',
+  sys_avg_demand: 'Demand',
+  g_demand: 'Growth'
 };
 
 function wrapTornadoLabel(label) {
   if (!label) return label;
-  var max = chartWidth() < 420 ? 18 : (chartWidth() < 768 ? 24 : 40);
+  var max = chartWidth() < 420 ? 14 : (chartWidth() < 768 ? 22 : 40);
   if (label.length <= max) return label;
   var parts = [];
   var rest = label;
@@ -443,7 +516,11 @@ function wrapTornadoLabel(label) {
 }
 
 function tornadoDisplayLabel(row) {
-  if (chartWidth() < 500 && row && row.key && TORNADO_SHORT_LABELS[row.key]) {
+  if (!row) return '';
+  if (chartWidth() < 420 && row.key && TORNADO_NARROW_LABELS[row.key]) {
+    return TORNADO_NARROW_LABELS[row.key];
+  }
+  if (chartWidth() < 600 && row.key && TORNADO_SHORT_LABELS[row.key]) {
     return TORNADO_SHORT_LABELS[row.key];
   }
   return wrapTornadoLabel(row.label);
@@ -508,7 +585,7 @@ function inputsMatchSnapshot(current, snapshot) {
 
 async function tryApplyPrecomputedDefaults() {
   try {
-    var res = await fetch('data/default_results.json');
+    var res = await fetch('data/default_results.json?v=' + encodeURIComponent(APP_VERSION), { cache: 'no-store' });
     if (!res.ok) return false;
     var data = await res.json();
     if (!data || data.app_version !== APP_VERSION) return false;
@@ -558,9 +635,16 @@ function createHistogramSlidersTable() {
 createHistogramSlidersTable();
 
 function load() {
-  const h = new URLSearchParams(location.hash.slice(1));
+  const raw = location.hash.slice(1);
+  const h = new URLSearchParams(raw);
+  const hashVersion = h.get('v');
+  // Old bookmarks / missing version: ignore the hash and start from defaults.
+  const hashUsable = raw.length > 0 && hashVersion === APP_VERSION;
+  if (raw.length > 0 && !hashUsable) {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   ids.forEach(id => {
-    const val = h.has(id) ? h.get(id) : DEFAULTS[id];
+    const val = hashUsable && h.has(id) ? h.get(id) : DEFAULTS[id];
     const element = el(id);
     if (!element) return;
     if (id === 'auto_gas') {
@@ -604,11 +688,13 @@ function syncAutoGasUI() {
 }
 
 function hashStateParams() {
-  return new URLSearchParams(Object.fromEntries(ids.map(id => {
+  const params = new URLSearchParams(Object.fromEntries(ids.map(id => {
     const element = el(id);
     if (id === 'auto_gas') return [id, element && element.checked ? '1' : '0'];
     return [id, element ? element.value : DEFAULTS[id]];
   })));
+  params.set('v', APP_VERSION);
+  return params;
 }
 
 function crf(r, n) {
@@ -1198,10 +1284,20 @@ function runTornado(v) {
     }], {
       autosize: true,
       title: { text: wrapChartTitle(`Figure 3: How much each assumption moves the yearly cost, at ${v.sys_wind_cap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour.`), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
-      margin: { t: isNarrowChart() ? 64 : 48, r: 16, b: 56, l: 8 },
+      margin: {
+        t: isNarrowChart() ? 72 : 48,
+        r: chartWidth() < 420 ? 14 : 16,
+        b: 56,
+        l: chartWidth() < 420 ? 88 : (isNarrowChart() ? 110 : 8)
+      },
+      height: chartWidth() < 420 ? Math.max(620, 32 * rows.length + 180) : undefined,
       xaxis: { title: wrapChartTitle('Change in yearly cost (pence per kilowatt-hour)'), fixedrange: true, zeroline: true, automargin: true },
-      yaxis: { fixedrange: true, automargin: true, tickfont: { size: isNarrowChart() ? 10 : 11 } },
-      bargap: 0.15,
+      yaxis: {
+        fixedrange: true,
+        automargin: chartWidth() >= 420,
+        tickfont: { size: chartWidth() < 420 ? 10 : (isNarrowChart() ? 10 : 11) }
+      },
+      bargap: chartWidth() < 420 ? 0.32 : 0.15,
       showlegend: false,
       dragmode: false
     }, PLOTLY_CONFIG);
@@ -1558,7 +1654,7 @@ function draw() {
   const layoutA = {
     autosize: true,
     title: { text: wrapChartTitle('Figure 2: Where the year’s electricity comes from'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
-    margin: { t: isNarrowChart() ? 52 : 40, r: 16, b: isNarrowChart() ? 140 : 120, l: 48 },
+    margin: { t: isNarrowChart() ? 52 : 40, r: chartWidth() < 420 ? 36 : 24, b: isNarrowChart() ? 150 : 120, l: 52 },
     barmode: 'stack',
     yaxis: { title: wrapChartTitle('Electricity in a year (terawatt-hours)'), rangemode: 'tozero', fixedrange: true, automargin: true },
     xaxis: { fixedrange: true, automargin: true },
@@ -1969,8 +2065,9 @@ ids.forEach(id => {
 });
 
 el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
-el('reset').onclick = async () => {
-  location.hash = '';
+
+async function resetToDefaults() {
+  history.replaceState(null, '', location.pathname + location.search);
   load();
   applyYearData('2022');
   syncYearMirrors();
@@ -1982,7 +2079,9 @@ el('reset').onclick = async () => {
     resultsBasis = null;
   }
   draw();
-};
+}
+el('reset').onclick = () => { resetToDefaults(); };
+if (el('reset_top')) el('reset_top').onclick = () => { resetToDefaults(); };
 
 const HELP = {
   sys_avg_demand: 'Average electricity demand is the typical power the country uses across the year. It matters because higher demand means more gas, and a greater chance that supply falls short. Choosing a real year sets this to that year’s average. The usual range is about 26 to 31 gigawatts.',
@@ -2101,13 +2200,16 @@ fetchDataset().then(async () => {
   showTab(el('tab') ? el('tab').value : 'main', false);
   const used = await tryApplyPrecomputedDefaults();
   if (!used) {
-    // Version / fingerprint / input mismatch: keep the page fast — no auto-run.
-    // Deterministic charts still draw; simulation curves appear after Run, or from cache when inputs match defaults.
+    // Hash / cache / input mismatch: still show deterministic charts, then run once
+    // at startup so results always appear. Later input edits only set the warning.
     mcResults = null;
     __tornadoCache = null;
     resultsBasis = null;
+    draw();
+    await startSimulation();
+  } else {
+    draw();
   }
-  draw();
 });
 window.addEventListener('resize', onWindowResize);
 </script>
