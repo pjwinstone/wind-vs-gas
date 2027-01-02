@@ -16,8 +16,8 @@
   input, select { width: 100%; max-width: 140px; min-height: 36px; padding: 4px 6px; font-size: 16px; box-sizing: border-box; }
   #chart, #sys_cost_chart, #sys_energy_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 360px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; }
   #sys_cost_chart { min-height: 420px; }
-  #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 560px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; }
-  #sys_swing_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 520px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; }
+  #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 560px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; overflow: visible; }
+  #sys_swing_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 520px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; overflow: visible; }
   #sys_energy_chart { overflow: hidden; }
   .js-plotly-plot, .plot-container, .svg-container { width: 100% !important; max-width: 100%; }
   #summary, #sys_summary { margin: 12px 0; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5; }
@@ -127,6 +127,10 @@
   .wind-cap-inputs { display: flex; align-items: center; gap: 10px; }
   .wind-cap-inputs input[type="range"] { flex: 1; min-width: 0; min-height: 28px; }
   .wind-cap-inputs input[type="number"] { width: 5.5rem; max-width: 30%; }
+  .swing-view-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .swing-view-controls label { margin: 0; display: inline-flex; align-items: center; gap: 6px; max-width: none; }
+  .swing-view-controls input[type="number"] { width: 4.2rem; max-width: none; }
+  .swing-view-controls button { margin: 0; padding: 8px 12px; font-size: .85rem; }
   .hist-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; background: #fff; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-top: 8px; }
   .hist-table th, .hist-table td { padding: 4px 6px; border: 1px solid #eee; }
   .hist-table th { background: #f1f3f5; font-weight: 600; text-align: center; }
@@ -192,7 +196,23 @@
     <p class="note" style="margin:8px 0 0;">Snaps to the wind steps already computed for the charts (usually every 5 gigawatts). This control sits above Figure 3. Moving it updates Figures 2 and 3 and the summary at once, and moves the red dotted markers on Figures 1 and 4 so they line up; it does not re-run the simulation.</p>
   </div>
   <div id="sys_tornado_chart" class="chart-box" style="display: none;"></div>
+  <div id="sys_tornado_chart_key" class="chart-key" style="display: none;">Figure 3: bars show the cost change at the selected wind capacity. Thin whiskers with end caps show how far that change ranges across all computed wind capacities (one whisker for the assumption at its minimum, one for the assumption at its maximum).</div>
+  <div id="swing_view_controls" class="wind-cap-control" style="display: none;">
+    <div class="wind-cap-label">
+      <span>Figure 4 parameters to show</span>
+    </div>
+    <div class="swing-view-controls">
+      <label>Show top
+        <input id="swing_top_n" type="number" min="0" max="24" step="1" value="6" aria-label="Show top N parameters by absolute swing">
+        <span>by absolute swing at the selected wind capacity</span>
+      </label>
+      <button type="button" id="swing_select_all">Select all</button>
+      <button type="button" id="swing_select_none">Select none</button>
+    </div>
+    <p class="note" style="margin:8px 0 0;">0 shows none and 24 shows all. After that, the legend still toggles individual parameters. Each band is that parameter’s cost change from the usual value when the assumption is at its minimum (dashed edge) and at its maximum (solid edge).</p>
+  </div>
   <div id="sys_swing_chart" class="chart-box" style="display: none;"></div>
+  <div id="sys_swing_chart_key" class="chart-key" style="display: none;">Figure 4 y-axis: change in cost from the usual value (pence per kilowatt-hour). Full meaning: cost with the assumption at its minimum or maximum, minus the usual (central) cost, at each wind capacity.</div>
   <div id="sys_summary"></div>
 
   <fieldset>
@@ -650,6 +670,95 @@ function chartShortName(key, fullLabel) {
 
 function chartLegendLabel(key, fullLabel) {
   return withParamPrefix(key, chartShortName(key, fullLabel));
+}
+
+// Distinct colours for each P1…P24 series on Figure 4 (min edge uses dash; max edge uses solid).
+var SWING_LINE_COLORS = [
+  '#1b9e77', '#d95f02', '#7570b3', '#e7298a', '#66a61e', '#e6ab02', '#a6761d', '#444444',
+  '#1f78b4', '#33a02c', '#e31a1c', '#ff7f00', '#6a3d9a', '#b15928', '#00a6a6', '#c51b8a',
+  '#8c6bb1', '#d94801', '#238b45', '#08519c', '#bcbddc', '#fd8d3c', '#74c476', '#fb6a4a'
+];
+
+function swingLineColor(key) {
+  const i = paramSortIndex(key);
+  return SWING_LINE_COLORS[i] || SWING_LINE_COLORS[i % SWING_LINE_COLORS.length] || '#333333';
+}
+
+function colorWithAlpha(hex, alpha) {
+  const raw = String(hex || '#333333').replace('#', '');
+  const full = raw.length === 3 ? raw.split('').map(function(c) { return c + c; }).join('') : raw;
+  const n = parseInt(full, 16);
+  if (!isFinite(n)) return 'rgba(51,51,51,' + alpha + ')';
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+}
+
+function syncPlotHostHeight(node) {
+  if (!node) return;
+  const h = node.layout && node.layout.height;
+  if (h && isFinite(h) && h > 0) {
+    node.style.height = Math.ceil(h) + 'px';
+  }
+}
+
+var __swingSelMode = 'top'; // 'top' | 'all' | 'none'
+
+function swingTopNValue() {
+  const input = el('swing_top_n');
+  let n = input ? parseInt(input.value, 10) : 6;
+  if (!isFinite(n)) n = 6;
+  n = Math.max(0, Math.min(24, n));
+  if (input && String(input.value) !== String(n)) input.value = n;
+  return n;
+}
+
+function swingAbsSwingAt(series, idx) {
+  if (!series) return 0;
+  if (series.cMin && series.cMax && series.cMin[idx] != null && series.cMax[idx] != null) {
+    return Math.abs(series.cMax[idx] - series.cMin[idx]);
+  }
+  const effect = (series.effects && series.effects[idx]) || 0;
+  return Math.abs(effect);
+}
+
+function swingVisibleKeySet(windCap) {
+  const visible = {};
+  if (!__swingCache || !__swingCache.series) return visible;
+  if (__swingSelMode === 'none') return visible;
+  if (__swingSelMode === 'all') {
+    __swingCache.series.forEach(function(s) { visible[s.key] = 1; });
+    return visible;
+  }
+  const idx = nearestSwingIndex(__swingCache.x_points, windCap);
+  const ranked = __swingCache.series.map(function(s, i) {
+    return { key: s.key, abs: swingAbsSwingAt(s, idx), i: i };
+  }).sort(function(a, b) { return b.abs - a.abs; });
+  const n = Math.min(swingTopNValue(), ranked.length);
+  for (let t = 0; t < n; t++) visible[ranked[t].key] = 1;
+  return visible;
+}
+
+function seriesDeltaExtentsAcrossWind(s, baseCosts) {
+  let minLo = Infinity, minHi = -Infinity, maxLo = Infinity, maxHi = -Infinity;
+  if (!s || !s.cMin || !s.cMax || !baseCosts) return null;
+  for (let i = 0; i < baseCosts.length; i++) {
+    const base = baseCosts[i];
+    if (base == null || !isFinite(base)) continue;
+    const dMin = s.cMin[i] - base;
+    const dMax = s.cMax[i] - base;
+    if (isFinite(dMin)) {
+      if (dMin < minLo) minLo = dMin;
+      if (dMin > minHi) minHi = dMin;
+    }
+    if (isFinite(dMax)) {
+      if (dMax < maxLo) maxLo = dMax;
+      if (dMax > maxHi) maxHi = dMax;
+    }
+  }
+  if (!isFinite(minLo) || !isFinite(minHi) || !isFinite(maxLo) || !isFinite(maxHi)) return null;
+  return { minLo: minLo, minHi: minHi, maxLo: maxLo, maxHi: maxHi };
 }
 
 function wrapTornadoLabel(label) {
@@ -1525,6 +1634,7 @@ function tornadoFromSwingAt(windCap) {
     const cMax = s.cMax ? s.cMax[idx] : null;
     if (cMin == null || cMax == null) return null;
     const signed = (typeof s.effects[idx] === 'number') ? s.effects[idx] : (cMax - cMin);
+    const extents = seriesDeltaExtentsAcrossWind(s, __swingCache.baseCosts);
     return {
       key: s.key,
       label: withParamPrefix(s.key, (s.label || '').replace(/^P\d+\s+/, '') || s.key),
@@ -1535,7 +1645,11 @@ function tornadoFromSwingAt(windCap) {
       low: Math.min(cMin, cMax),
       high: Math.max(cMin, cMax),
       signed: signed,
-      swing: Math.abs(signed)
+      swing: Math.abs(signed),
+      minDeltaLo: extents ? extents.minLo : (cMin - baseCost),
+      minDeltaHi: extents ? extents.minHi : (cMin - baseCost),
+      maxDeltaLo: extents ? extents.maxLo : (cMax - baseCost),
+      maxDeltaHi: extents ? extents.maxHi : (cMax - baseCost)
     };
   }).filter(Boolean);
   if (!rows.length) return null;
@@ -1543,41 +1657,77 @@ function tornadoFromSwingAt(windCap) {
   return { baseCost: baseCost, rows: rows, year: __swingCache.year };
 }
 
+function setSwingControlsVisible(show) {
+  const box = el('swing_view_controls');
+  if (box) box.style.display = show ? 'block' : 'none';
+}
+
 function drawSwingChart(v) {
   const chartEl = el('sys_swing_chart');
+  const keyEl = el('sys_swing_chart_key');
   if (!chartEl) return;
-  if (!__swingCache || !__swingCache.x_points || !__swingCache.series) {
+  if (!__swingCache || !__swingCache.x_points || !__swingCache.series || !__swingCache.baseCosts) {
     chartEl.style.display = 'none';
+    if (keyEl) keyEl.style.display = 'none';
+    setSwingControlsVisible(false);
     return;
   }
   chartEl.style.display = 'block';
+  if (keyEl) keyEl.style.display = 'block';
+  setSwingControlsVisible(true);
   const x_points = __swingCache.x_points;
-  const idx = nearestSwingIndex(x_points, v.sys_wind_cap);
-  const ranked = __swingCache.series.map(function(s, i) {
-    const effect = (s.effects && s.effects[idx]) || 0;
-    return { i: i, abs: Math.abs(effect) };
-  }).sort(function(a, b) { return b.abs - a.abs; });
-  const topKeys = {};
-  for (let t = 0; t < Math.min(6, ranked.length); t++) {
-    topKeys[__swingCache.series[ranked[t].i].key] = 1;
-  }
-  // Legend / trace order follows fixed P numbers; visibility still follows top-six by size.
+  const baseCosts = __swingCache.baseCosts;
+  const visible = swingVisibleKeySet(v.sys_wind_cap);
   const ordered = __swingCache.series.slice().sort(function(a, b) {
     return paramSortIndex(a.key) - paramSortIndex(b.key);
   });
-  const traces = ordered.map(function(s) {
+  const traces = [];
+  ordered.forEach(function(s) {
     const shortName = chartLegendLabel(s.key, s.label);
     const fullName = withParamPrefix(s.key, (s.label || '').replace(/^P\d+\s+/, '') || s.key);
-    return {
+    const color = swingLineColor(s.key);
+    const isOn = !!visible[s.key];
+    const yMin = [];
+    const yMax = [];
+    const hoverMin = [];
+    const hoverMax = [];
+    for (let i = 0; i < x_points.length; i++) {
+      const base = baseCosts[i];
+      const dMin = (s.cMin && s.cMin[i] != null && base != null) ? (s.cMin[i] - base) : null;
+      const dMax = (s.cMax && s.cMax[i] != null && base != null) ? (s.cMax[i] - base) : null;
+      yMin.push(dMin);
+      yMax.push(dMax);
+      hoverMin.push(fullName + ' at its minimum: ' + (dMin == null ? '—' : dMin.toFixed(3)) + ' p/kWh from usual at ' + x_points[i] + ' GW');
+      hoverMax.push(fullName + ' at its maximum: ' + (dMax == null ? '—' : dMax.toFixed(3)) + ' p/kWh from usual at ' + x_points[i] + ' GW');
+    }
+    traces.push({
       x: x_points,
-      y: s.effects,
+      y: yMin,
       name: shortName,
+      legendgroup: s.key,
       type: 'scatter',
       mode: 'lines',
-      visible: topKeys[s.key] ? true : 'legendonly',
-      customdata: x_points.map(function() { return fullName; }),
-      hovertemplate: '%{y:.3f} pence per kilowatt-hour at %{x} gigawatts<extra>%{customdata}</extra>'
-    };
+      visible: isOn ? true : 'legendonly',
+      line: { color: color, dash: 'dash', width: 1.5 },
+      customdata: hoverMin,
+      hovertemplate: '%{customdata}<extra></extra>',
+      showlegend: false
+    });
+    traces.push({
+      x: x_points,
+      y: yMax,
+      name: shortName,
+      legendgroup: s.key,
+      type: 'scatter',
+      mode: 'lines',
+      visible: isOn ? true : 'legendonly',
+      line: { color: color, dash: 'solid', width: 1.75 },
+      fill: 'tonexty',
+      fillcolor: colorWithAlpha(color, 0.18),
+      customdata: hoverMax,
+      hovertemplate: '%{customdata}<extra></extra>',
+      showlegend: true
+    });
   });
   const narrow = chartWidth() < 420;
   return Plotly.react('sys_swing_chart', traces, {
@@ -1590,7 +1740,7 @@ function drawSwingChart(v) {
       t: isNarrowChart() ? 72 : 48,
       r: 16,
       b: narrow ? 320 : (isNarrowChart() ? 280 : 200),
-      l: narrow ? 58 : 72
+      l: narrow ? 62 : 84
     },
     xaxis: {
       title: wrapChartTitle('Installed wind capacity (gigawatts)'),
@@ -1600,7 +1750,7 @@ function drawSwingChart(v) {
       zeroline: false
     },
     yaxis: {
-      title: wrapChartTitle('Change in electricity cost when the assumption goes from its minimum to its maximum (pence per kilowatt-hour)'),
+      title: { text: 'Change in cost from usual (p/kWh)', standoff: 8 },
       fixedrange: true,
       automargin: true,
       zeroline: true,
@@ -1611,10 +1761,11 @@ function drawSwingChart(v) {
       y: narrow ? -0.78 : (isNarrowChart() ? -0.68 : -0.42),
       entrywidth: 0.5,
       entrywidthmode: 'fraction',
-      traceorder: 'normal'
+      traceorder: 'normal',
+      groupclick: 'togglegroup'
     }),
     shapes: [windMarkerShape(v.sys_wind_cap)],
-    hovermode: 'x unified',
+    hovermode: 'closest',
     dragmode: false
   }, PLOTLY_CONFIG);
 }
@@ -1645,6 +1796,8 @@ function runTornado(v) {
     const hourly = getSelectedYearHourly(v);
     if (!hourly) {
       if (chartEl) chartEl.style.display = 'none';
+      const keyHide = el('sys_tornado_chart_key');
+      if (keyHide) keyHide.style.display = 'none';
       return null;
     }
     const shape = buildHourlyDemandShape(hourly.cf.length);
@@ -1664,17 +1817,37 @@ function runTornado(v) {
 
   if (chartEl) {
     chartEl.style.display = 'block';
+    const keyEl = el('sys_tornado_chart_key');
+    if (keyEl) keyEl.style.display = 'block';
     // P1 first in rows → reverse so Plotly draws P1 at the top of the horizontal bar chart.
     const labels = rows.map(tornadoDisplayLabel).reverse();
     const minDeltas = rows.map(r => r.cMin - baseCost).reverse();
     const maxDeltas = rows.map(r => r.cMax - baseCost).reverse();
+    const minLo = rows.map(r => (r.minDeltaLo != null ? r.minDeltaLo : (r.cMin - baseCost))).reverse();
+    const minHi = rows.map(r => (r.minDeltaHi != null ? r.minDeltaHi : (r.cMin - baseCost))).reverse();
+    const maxLo = rows.map(r => (r.maxDeltaLo != null ? r.maxDeltaLo : (r.cMax - baseCost))).reverse();
+    const maxHi = rows.map(r => (r.maxDeltaHi != null ? r.maxDeltaHi : (r.cMax - baseCost))).reverse();
+    const minMid = minLo.map(function(lo, i) { return (lo + minHi[i]) / 2; });
+    const maxMid = maxLo.map(function(lo, i) { return (lo + maxHi[i]) / 2; });
     const hoverMin = rows.map(r => {
       const vmin = (r.vMin != null) ? r.vMin : 'min';
       const vmax = (r.vMax != null) ? r.vMax : 'max';
-      return `${r.label}. Assumption at its minimum (${vmin}): ${r.cMin.toFixed(2)} pence per kilowatt-hour. Assumption at its maximum (${vmax}): ${r.cMax.toFixed(2)}. Usual cost: ${baseCost.toFixed(2)}. ${assumptionDirectionPhrase(r)}.`;
+      const dMin = r.cMin - baseCost;
+      const dMax = r.cMax - baseCost;
+      const wMinLo = (r.minDeltaLo != null) ? r.minDeltaLo : dMin;
+      const wMinHi = (r.minDeltaHi != null) ? r.minDeltaHi : dMin;
+      const wMaxLo = (r.maxDeltaLo != null) ? r.maxDeltaLo : dMax;
+      const wMaxHi = (r.maxDeltaHi != null) ? r.maxDeltaHi : dMax;
+      return `${r.label}. At this wind capacity — assumption at its minimum (${vmin}): ${r.cMin.toFixed(2)} pence per kilowatt-hour (${dMin >= 0 ? '+' : ''}${dMin.toFixed(2)} from usual); at its maximum (${vmax}): ${r.cMax.toFixed(2)} (${dMax >= 0 ? '+' : ''}${dMax.toFixed(2)} from usual). Usual cost: ${baseCost.toFixed(2)}. Whiskers across all wind capacities: minimum-side ${wMinLo.toFixed(2)} to ${wMinHi.toFixed(2)}; maximum-side ${wMaxLo.toFixed(2)} to ${wMaxHi.toFixed(2)}. ${assumptionDirectionPhrase(r)}.`;
     }).reverse();
     const hoverMax = hoverMin.slice();
     const xRange = tornadoXAxisRange(rows, baseCost);
+    // Fixed P-order keeps every row (including zero bars); host height must match this so overflow does not clip the axis/legend.
+    const plotH = Math.max(
+      chartWidth() < 420 ? 800 : 720,
+      (chartWidth() < 420 ? 34 : 30) * rows.length + (chartWidth() < 420 ? 280 : 240)
+    );
+    chartEl.style.height = plotH + 'px';
     Plotly.react('sys_tornado_chart', [{
       y: labels,
       x: minDeltas,
@@ -1684,7 +1857,7 @@ function runTornado(v) {
       marker: { color: '#2b6cb0' },
       customdata: hoverMin,
       hovertemplate: '%{customdata}<extra></extra>',
-      legendgroup: 'tornado-ends'
+      legendgroup: 'tornado-min'
     }, {
       y: labels,
       x: maxDeltas,
@@ -1694,7 +1867,47 @@ function runTornado(v) {
       marker: { color: '#dd6b20' },
       customdata: hoverMax,
       hovertemplate: '%{customdata}<extra></extra>',
-      legendgroup: 'tornado-ends'
+      legendgroup: 'tornado-max'
+    }, {
+      y: labels,
+      x: minMid,
+      type: 'scatter',
+      mode: 'markers',
+      name: 'Range across wind (minimum)',
+      marker: { size: 0.1, color: '#2b6cb0', opacity: 0 },
+      error_x: {
+        type: 'data',
+        symmetric: false,
+        array: minHi.map(function(hi, i) { return hi - minMid[i]; }),
+        arrayminus: minMid.map(function(mid, i) { return mid - minLo[i]; }),
+        color: '#2b6cb0',
+        thickness: 1.25,
+        width: 4
+      },
+      customdata: hoverMin,
+      hovertemplate: '%{customdata}<extra></extra>',
+      legendgroup: 'tornado-min',
+      showlegend: false
+    }, {
+      y: labels,
+      x: maxMid,
+      type: 'scatter',
+      mode: 'markers',
+      name: 'Range across wind (maximum)',
+      marker: { size: 0.1, color: '#dd6b20', opacity: 0 },
+      error_x: {
+        type: 'data',
+        symmetric: false,
+        array: maxHi.map(function(hi, i) { return hi - maxMid[i]; }),
+        arrayminus: maxMid.map(function(mid, i) { return mid - maxLo[i]; }),
+        color: '#dd6b20',
+        thickness: 1.25,
+        width: 4
+      },
+      customdata: hoverMax,
+      hovertemplate: '%{customdata}<extra></extra>',
+      legendgroup: 'tornado-max',
+      showlegend: false
     }, {
       y: labels,
       x: labels.map(() => 0),
@@ -1709,14 +1922,10 @@ function runTornado(v) {
       margin: {
         t: isNarrowChart() ? 72 : 48,
         r: chartWidth() < 420 ? 14 : 16,
-        b: isNarrowChart() ? 90 : 72,
+        b: isNarrowChart() ? 100 : 84,
         l: chartWidth() < 420 ? 88 : (isNarrowChart() ? 110 : 8)
       },
-      // Fixed P-order keeps every row (including zero bars); tall enough that short labels do not overlap.
-      height: Math.max(
-        chartWidth() < 420 ? 720 : 640,
-        (chartWidth() < 420 ? 34 : 30) * rows.length + (chartWidth() < 420 ? 240 : 200)
-      ),
+      height: plotH,
       xaxis: {
         title: wrapChartTitle('Change in yearly cost from the usual value (pence per kilowatt-hour)'),
         fixedrange: true,
@@ -1738,14 +1947,16 @@ function runTornado(v) {
       showlegend: true,
       legend: {
         orientation: 'h',
-        y: isNarrowChart() ? -0.18 : -0.12,
+        y: isNarrowChart() ? -0.2 : -0.14,
         yanchor: 'top',
         x: 0,
         xanchor: 'left',
         font: { size: isNarrowChart() ? 9 : 10 }
       },
       dragmode: false
-    }, PLOTLY_CONFIG);
+    }, PLOTLY_CONFIG).then(function() {
+      syncPlotHostHeight(chartEl);
+    });
   }
   return { baseCost, rows, year };
 }
@@ -2570,8 +2781,16 @@ function resizeVisibleCharts() {
     var node = el(id);
     if (node && node.offsetParent !== null && node.clientWidth > 0) {
       try {
-        Plotly.relayout(node, { autosize: true, width: node.clientWidth });
+        var patch = { autosize: true, width: node.clientWidth };
+        // Keep Figure 3's explicit row-based height so Plots.resize does not shrink it
+        // back to the CSS min-height and clip P19–P24 / the x-axis / the legend.
+        if (id === 'sys_tornado_chart' && node.layout && node.layout.height) {
+          patch.height = node.layout.height;
+          node.style.height = Math.ceil(node.layout.height) + 'px';
+        }
+        Plotly.relayout(node, patch);
         Plotly.Plots.resize(node);
+        if (id === 'sys_tornado_chart') syncPlotHostHeight(node);
       } catch (e) {}
     }
   });
@@ -2795,6 +3014,36 @@ if (el('sys_wind_cap_slider')) {
   });
 }
 
+function redrawSwingSelection() {
+  const v = vals();
+  drawSwingChart(v);
+}
+
+if (el('swing_top_n')) {
+  el('swing_top_n').addEventListener('input', function() {
+    __swingSelMode = 'top';
+    swingTopNValue();
+    redrawSwingSelection();
+  });
+  el('swing_top_n').addEventListener('change', function() {
+    __swingSelMode = 'top';
+    swingTopNValue();
+    redrawSwingSelection();
+  });
+}
+if (el('swing_select_all')) {
+  el('swing_select_all').addEventListener('click', function() {
+    __swingSelMode = 'all';
+    redrawSwingSelection();
+  });
+}
+if (el('swing_select_none')) {
+  el('swing_select_none').addEventListener('click', function() {
+    __swingSelMode = 'none';
+    redrawSwingSelection();
+  });
+}
+
 el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
 
 async function resetToDefaults() {
@@ -2811,6 +3060,8 @@ async function resetToDefaults() {
     __tornadoXRange = null;
     resultsBasis = null;
   }
+  __swingSelMode = 'top';
+  if (el('swing_top_n')) el('swing_top_n').value = 6;
   draw();
 }
 el('reset').onclick = () => { resetToDefaults(); };
