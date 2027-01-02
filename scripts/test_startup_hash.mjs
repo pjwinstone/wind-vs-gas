@@ -1,5 +1,5 @@
 /**
- * Startup / hash / layout checks for v1.9.2.
+ * Startup / hash / layout checks for v1.9.3.
  * Usage: node scripts/test_startup_hash.mjs
  */
 import { chromium } from 'playwright';
@@ -117,7 +117,7 @@ async function newPage(viewport) {
 // 3) Same-version hash with one changed input → auto-run once, then no mismatch
 {
   const page = await newPage({ width: 390, height: 844 });
-  await page.goto(base + '#v=1.9.2&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
+  await page.goto(base + '#v=1.9.3&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
   const snap = await waitForReady(page, { expectMismatch: false, waitForSim: true });
   if (snap.wacc !== '8') throw new Error('Expected wacc=8 from same-version hash, got ' + snap.wacc);
   // Missing params should default; wacc stays 8
@@ -182,8 +182,60 @@ async function newPage(viewport) {
     document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(outDir, 'v192-wind-slider-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-wind-slider-390.png'), fullPage: false });
   results.push({ case: 'wind-scrub-no-mismatch', ok: true, before, after, markers });
+  await page.close();
+}
+
+// 4b) Figure 3 fixed P-order and fixed x-range while scrubbing wind
+{
+  const page = await newPage({ width: 390, height: 1200 });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await waitForReady(page, { expectMismatch: false });
+  const readTornado = () => page.evaluate(() => {
+    const gd = document.getElementById('sys_tornado_chart');
+    const cats = (gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.categoryarray) || [];
+    const range = (gd && gd.layout && gd.layout.xaxis && gd.layout.xaxis.range) || null;
+    const keys = (window.__tornado && window.__tornado.rows) ? window.__tornado.rows.map(r => r.key) : [];
+    const topLabel = cats.length ? String(cats[cats.length - 1]) : '';
+    const bottomLabel = cats.length ? String(cats[0]) : '';
+    return {
+      n: keys.length,
+      keys,
+      topLabel,
+      bottomLabel,
+      range: range ? [Number(range[0]), Number(range[1])] : null,
+      storedRange: window.__tornadoXRange || null
+    };
+  });
+  const at30 = await readTornado();
+  if (!at30.n || at30.n < 20) throw new Error('Expected all tornado rows: ' + JSON.stringify(at30));
+  if (at30.keys[0] !== 'sys_avg_demand') throw new Error('Expected P1 (sys_avg_demand) first in tornado rows: ' + at30.keys[0]);
+  if (!/^P1\b/.test(at30.topLabel.replace(/<br>/g, ' '))) {
+    throw new Error('Expected P1 at top of Figure 3: ' + at30.topLabel);
+  }
+  if (!at30.range || !(at30.range[0] < 0) || !(at30.range[1] > 0)) {
+    throw new Error('Expected fixed bipolar x-range: ' + JSON.stringify(at30.range));
+  }
+  await page.fill('#sys_wind_cap', '0');
+  await page.waitForTimeout(500);
+  const at0 = await readTornado();
+  await page.fill('#sys_wind_cap', '100');
+  await page.waitForTimeout(500);
+  const at100 = await readTornado();
+  if (at0.keys.join(',') !== at30.keys.join(',') || at100.keys.join(',') !== at30.keys.join(',')) {
+    throw new Error('Tornado row order changed while scrubbing wind');
+  }
+  const sameRange = (a, b) => a && b && Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+  if (!sameRange(at0.range, at30.range) || !sameRange(at100.range, at30.range)) {
+    throw new Error('Tornado x-range changed while scrubbing: ' + JSON.stringify({ at30, at0, at100 }));
+  }
+  await page.evaluate(() => {
+    document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v193-fig3-fixed-axes-390.png'), fullPage: false });
+  results.push({ case: 'tornado-fixed-axes', ok: true, at30, at0, at100 });
   await page.close();
 }
 
@@ -216,17 +268,17 @@ async function newPage(viewport) {
     document.getElementById('sys_energy_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-figure2-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure2-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-wind-above-fig3-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-wind-above-fig3-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-figure3-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure3-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_swing_chart').scrollIntoView({ block: 'start' });
   });
@@ -236,10 +288,10 @@ async function newPage(viewport) {
     return !!(n && n.style.display !== 'none' && n.clientWidth > 0);
   });
   if (!swingVisible) throw new Error('Expected Figure 4 swing chart to be visible at 390px');
-  await page.screenshot({ path: join(outDir, 'v192-figure4-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure4-390.png'), fullPage: false });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: join(outDir, 'v192-menubar-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-menubar-390.png'), fullPage: false });
 
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
@@ -279,7 +331,7 @@ async function newPage(viewport) {
     document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-wind-above-fig3-1024.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-wind-above-fig3-1024.png'), fullPage: false });
   await page.fill('#sys_wind_cap', '45');
   await page.waitForTimeout(500);
   const markers1024 = await page.evaluate(() => {
@@ -288,16 +340,33 @@ async function newPage(viewport) {
       const sh = gd && gd.layout && gd.layout.shapes && gd.layout.shapes[0];
       return sh ? Number(sh.x0) : null;
     }
-    return { cost: shapeX('sys_cost_chart'), swing: shapeX('sys_swing_chart'), wind: document.getElementById('sys_wind_cap').value };
+    const gd = document.getElementById('sys_tornado_chart');
+    const cats = (gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.categoryarray) || [];
+    const range = (gd && gd.layout && gd.layout.xaxis && gd.layout.xaxis.range) || null;
+    return {
+      cost: shapeX('sys_cost_chart'),
+      swing: shapeX('sys_swing_chart'),
+      wind: document.getElementById('sys_wind_cap').value,
+      tornadoTop: cats.length ? String(cats[cats.length - 1]) : '',
+      tornadoRange: range ? [Number(range[0]), Number(range[1])] : null
+    };
   });
   if (markers1024.wind !== '45' || markers1024.cost !== 45 || markers1024.swing !== 45) {
     throw new Error('Expected markers at 45 GW on 1024 layout: ' + JSON.stringify(markers1024));
   }
+  if (!/^P1\b/.test(String(markers1024.tornadoTop).replace(/<br>/g, ' '))) {
+    throw new Error('Expected P1 at top of Figure 3 at 1024: ' + markers1024.tornadoTop);
+  }
+  await page.evaluate(() => {
+    document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v193-figure3-1024.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_swing_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-figure4-1024.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure4-1024.png'), fullPage: false });
   results.push({ case: 'layout-1024-figure4', ok: true, markers1024 });
   await page.close();
 }
@@ -307,7 +376,7 @@ async function newPage(viewport) {
   const page = await newPage({ width: 768, height: 1024 });
   await page.goto(base, { waitUntil: 'networkidle' });
   await waitForReady(page, { expectMismatch: false });
-  await page.screenshot({ path: join(outDir, 'v192-menubar-768.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-menubar-768.png'), fullPage: false });
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
     const tab = document.getElementById('tab_btn_main');

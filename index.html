@@ -371,7 +371,7 @@
 
 
 <script>
-const APP_VERSION = "1.9.2";
+const APP_VERSION = "1.9.3";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -516,6 +516,76 @@ function paramSortIndex(key) {
   return i >= 0 ? i : 9999;
 }
 
+function sortTornadoRowsByP(rows) {
+  rows.sort(function(a, b) { return paramSortIndex(a.key) - paramSortIndex(b.key); });
+  return rows;
+}
+
+function topTornadoDrivers(rows, n) {
+  const count = n == null ? 3 : n;
+  return rows.slice().sort(function(a, b) {
+    const sa = (typeof a.swing === 'number') ? a.swing : Math.abs((a.cMax || 0) - (a.cMin || 0));
+    const sb = (typeof b.swing === 'number') ? b.swing : Math.abs((b.cMax || 0) - (b.cMin || 0));
+    return sb - sa;
+  }).slice(0, count);
+}
+
+function tornadoXExtentFromSwing(swing) {
+  if (!swing || !swing.x_points || !swing.series || !swing.baseCosts) return null;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < swing.x_points.length; i++) {
+    const base = swing.baseCosts[i];
+    if (base == null || !isFinite(base)) continue;
+    for (let si = 0; si < swing.series.length; si++) {
+      const s = swing.series[si];
+      if (!s || !s.cMin || !s.cMax) continue;
+      const dMin = s.cMin[i] - base;
+      const dMax = s.cMax[i] - base;
+      if (isFinite(dMin)) {
+        if (dMin < lo) lo = dMin;
+        if (dMin > hi) hi = dMin;
+      }
+      if (isFinite(dMax)) {
+        if (dMax < lo) lo = dMax;
+        if (dMax > hi) hi = dMax;
+      }
+    }
+  }
+  if (!isFinite(lo) || !isFinite(hi)) return null;
+  const span = Math.max(hi - lo, 1e-6);
+  const pad = Math.max(span * 0.05, 0.05);
+  return [lo - pad, hi + pad];
+}
+
+function setTornadoXRangeFromSwing(swing) {
+  __tornadoXRange = tornadoXExtentFromSwing(swing);
+}
+
+function tornadoXAxisRange(rows, baseCost) {
+  if (__tornadoXRange && __tornadoXRange.length === 2) return __tornadoXRange.slice();
+  let lo = 0;
+  let hi = 0;
+  if (rows && rows.length && baseCost != null && isFinite(baseCost)) {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const dMin = r.cMin - baseCost;
+      const dMax = r.cMax - baseCost;
+      if (isFinite(dMin)) {
+        if (dMin < lo) lo = dMin;
+        if (dMin > hi) hi = dMin;
+      }
+      if (isFinite(dMax)) {
+        if (dMax < lo) lo = dMax;
+        if (dMax > hi) hi = dMax;
+      }
+    }
+  }
+  const span = Math.max(hi - lo, 1e-6);
+  const pad = Math.max(span * 0.05, 0.05);
+  return [lo - pad, hi + pad];
+}
+
 var TORNADO_SHORT_LABELS = {
   wacc: 'Cost of capital',
   voll: 'Lost load value',
@@ -604,6 +674,7 @@ var dbData = null;
 var mcResults = null;
 var __tornadoCache = null;
 var __swingCache = null;
+var __tornadoXRange = null; // fixed Figure 3 x-axis [min, max]; set when defaults load or a simulation finishes
 var resultsBasis = null; // inputs snapshot used for currently displayed simulation/tornado/swing curves
 
 function snapshotVals() {
@@ -670,6 +741,7 @@ async function tryApplyPrecomputedDefaults() {
     if (!inputsMatchSnapshot(vals(), data.effective_inputs)) return false;
     mcResults = data.mcResults;
     __swingCache = data.swingCurves;
+    setTornadoXRangeFromSwing(__swingCache);
     const snapped = snapWindCapacity(vals().sys_wind_cap, vals());
     syncWindCapControls(snapped, vals());
     __tornadoCache = tornadoFromSwingAt(snapped) || data.tornado;
@@ -1456,7 +1528,7 @@ function tornadoFromSwingAt(windCap) {
     };
   }).filter(Boolean);
   if (!rows.length) return null;
-  rows.sort(function(a, b) { return b.swing - a.swing; });
+  sortTornadoRowsByP(rows);
   return { baseCost: baseCost, rows: rows, year: __swingCache.year };
 }
 
@@ -1554,7 +1626,7 @@ function runTornado(v) {
       if (typeof out.swing !== 'number') out.swing = Math.abs(out.signed);
       return out;
     });
-    rows.sort((a, b) => b.swing - a.swing);
+    sortTornadoRowsByP(rows);
     year = __tornadoCache.year;
   } else {
     const hourly = getSelectedYearHourly(v);
@@ -1569,14 +1641,17 @@ function runTornado(v) {
 
     rows = [];
     RANGE_PARAMS.forEach(p => {
-      rows.push(tornadoSwingForParam(hourly, shape, base, v, v.sys_wind_cap, p));
+      const row = tornadoSwingForParam(hourly, shape, base, v, v.sys_wind_cap, p);
+      row.label = withParamPrefix(p.key, p.label);
+      rows.push(row);
     });
-    rows.sort((a, b) => b.swing - a.swing);
+    sortTornadoRowsByP(rows);
     year = hourly.year;
   }
 
   if (chartEl) {
     chartEl.style.display = 'block';
+    // P1 first in rows → reverse so Plotly draws P1 at the top of the horizontal bar chart.
     const labels = rows.map(tornadoDisplayLabel).reverse();
     const minDeltas = rows.map(r => r.cMin - baseCost).reverse();
     const maxDeltas = rows.map(r => r.cMax - baseCost).reverse();
@@ -1586,6 +1661,7 @@ function runTornado(v) {
       return `${r.label}. Assumption at its minimum (${vmin}): ${r.cMin.toFixed(2)} pence per kilowatt-hour. Assumption at its maximum (${vmax}): ${r.cMax.toFixed(2)}. Usual cost: ${baseCost.toFixed(2)}. ${assumptionDirectionPhrase(r)}.`;
     }).reverse();
     const hoverMax = hoverMin.slice();
+    const xRange = tornadoXAxisRange(rows, baseCost);
     Plotly.react('sys_tornado_chart', [{
       y: labels,
       x: minDeltas,
@@ -1623,19 +1699,26 @@ function runTornado(v) {
         b: isNarrowChart() ? 90 : 72,
         l: chartWidth() < 420 ? 88 : (isNarrowChart() ? 110 : 8)
       },
-      height: chartWidth() < 420 ? Math.max(660, 32 * rows.length + 220) : undefined,
+      // Fixed P-order keeps every row (including zero bars), so size height by row count on all widths.
+      height: Math.max(
+        chartWidth() < 420 ? 660 : 560,
+        (chartWidth() < 420 ? 32 : 26) * rows.length + (chartWidth() < 420 ? 220 : 180)
+      ),
       xaxis: {
         title: wrapChartTitle('Change in yearly cost from the usual value (pence per kilowatt-hour)'),
         fixedrange: true,
         zeroline: true,
         zerolinecolor: '#4a5568',
         zerolinewidth: 1.5,
-        automargin: true
+        automargin: true,
+        range: xRange
       },
       yaxis: {
         fixedrange: true,
         automargin: chartWidth() >= 420,
-        tickfont: { size: chartWidth() < 420 ? 10 : (isNarrowChart() ? 10 : 11) }
+        tickfont: { size: chartWidth() < 420 ? 10 : (isNarrowChart() ? 10 : 11) },
+        categoryorder: 'array',
+        categoryarray: labels
       },
       bargap: chartWidth() < 420 ? 0.32 : 0.15,
       barmode: 'overlay',
@@ -1676,6 +1759,7 @@ async function startSimulation() {
   var myGen = ++simGeneration;
   __tornadoCache = null;
   __swingCache = null;
+  __tornadoXRange = null;
   setSimStatus('Running simulation… 0%');
   var btn = el('run_mc_btn');
   if (btn) {
@@ -1691,7 +1775,10 @@ async function startSimulation() {
       var swing = await computeSwingCurves(vals(), myGen);
       if (myGen !== simGeneration) return;
       if (!swing) ok = false;
-      else __swingCache = swing;
+      else {
+        __swingCache = swing;
+        setTornadoXRangeFromSwing(__swingCache);
+      }
     }
   } catch (e) {
     if (myGen === simGeneration) console.warn(e);
@@ -1710,6 +1797,9 @@ async function startSimulation() {
         var effect = (s.effects && s.effects[selIdx]) || 0;
         return { key: s.key, label: s.label, signed: effect, abs: Math.abs(effect) };
       }).sort(function(a, b) { return b.abs - a.abs; }).slice(0, 6)));
+    }
+    if (__tornadoXRange) {
+      console.log('TORNADO_XRANGE', JSON.stringify(__tornadoXRange));
     }
     draw();
   } else {
@@ -2334,7 +2424,8 @@ function draw() {
 
   if (tornado && tornado.rows) {
     window.__tornado = tornado;
-    const topRows = tornado.rows.slice(0, 3).map(function(r) {
+    window.__tornadoXRange = __tornadoXRange;
+    const topRows = topTornadoDrivers(tornado.rows, 3).map(function(r) {
       if (typeof r.signed !== 'number') r.signed = r.cMax - r.cMin;
       return r;
     });
@@ -2642,7 +2733,8 @@ function applyWindCapacityView(rawValue) {
       }
       if (tornado && tornado.rows) {
         window.__tornado = tornado;
-        const topRows = tornado.rows.slice(0, 3);
+        window.__tornadoXRange = __tornadoXRange;
+        const topRows = topTornadoDrivers(tornado.rows, 3);
         const top = topRows.map(function(r) {
           return withParamPrefix(r.key, (r.label || '').replace(/^P\d+\s+/, '')) + ' (' + assumptionDirectionPhrase(r) + ')';
         }).join('; ');
@@ -2703,6 +2795,7 @@ async function resetToDefaults() {
     mcResults = null;
     __tornadoCache = null;
     __swingCache = null;
+    __tornadoXRange = null;
     resultsBasis = null;
   }
   draw();
@@ -2839,6 +2932,7 @@ fetchDataset().then(async () => {
     mcResults = null;
     __tornadoCache = null;
     __swingCache = null;
+    __tornadoXRange = null;
     resultsBasis = null;
     draw();
     await startSimulation();

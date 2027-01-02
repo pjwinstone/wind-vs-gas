@@ -121,12 +121,19 @@ if (errors.length) {
     iterations: payload.mcResults.iterations,
     vary_mode: payload.mcResults.vary_mode,
     median: payload.mcResults.summary.median,
-    tornado_top: payload.tornado.rows.slice(0, 3).map(r => ({
-      label: r.label,
-      signed: (typeof r.signed === 'number') ? r.signed : (r.cMax - r.cMin),
-      cMin: r.cMin,
-      cMax: r.cMax
-    })),
+    tornado_top: payload.tornado.rows.slice()
+      .sort((a, b) => {
+        const sa = (typeof a.swing === 'number') ? a.swing : Math.abs(a.cMax - a.cMin);
+        const sb = (typeof b.swing === 'number') ? b.swing : Math.abs(b.cMax - b.cMin);
+        return sb - sa;
+      })
+      .slice(0, 3)
+      .map(r => ({
+        label: r.label,
+        signed: (typeof r.signed === 'number') ? r.signed : (r.cMax - r.cMin),
+        cMin: r.cMin,
+        cMax: r.cMax
+      })),
     swing_points: payload.swingCurves.x_points.length,
     swing_top_at_0: topSignedAt(payload, 0),
     swing_top_at_30: top30,
