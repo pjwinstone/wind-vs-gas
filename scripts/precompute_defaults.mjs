@@ -1,7 +1,7 @@
 /**
  * Regenerate data/default_results.json from the live model in index.html.
- * Uses Playwright so the page's own simulation and tornado code cannot drift
- * from the stored default curves / summary / tornado.
+ * Uses Playwright so the page's own simulation, tornado, and swing-curve code
+ * cannot drift from the stored default curves / summary / tornado / swing chart.
  *
  * Usage:
  *   npx playwright install chromium
@@ -59,16 +59,20 @@ const payload = await page.evaluate(async () => {
   applyYearData('2022');
   syncYearMirrors();
   __tornadoCache = null;
+  __swingCache = null;
   mcResults = null;
   resultsBasis = null;
 
   const ok = await runStochasticSimulation();
   if (!ok) throw new Error('runStochasticSimulation returned false');
+  const swing = await computeSwingCurves(vals(), simGeneration);
+  if (!swing) throw new Error('computeSwingCurves returned null');
+  __swingCache = swing;
   resultsBasis = snapshotVals();
   draw();
 
-  if (!mcResults || !window.__tornado) {
-    throw new Error('Missing mcResults or tornado after default run');
+  if (!mcResults || !window.__tornado || !__swingCache) {
+    throw new Error('Missing mcResults, tornado, or swingCurves after default run');
   }
 
   return {
@@ -80,9 +84,23 @@ const payload = await page.evaluate(async () => {
       baseCost: window.__tornado.baseCost,
       year: window.__tornado.year,
       rows: window.__tornado.rows
+    },
+    swingCurves: {
+      x_points: __swingCache.x_points,
+      year: __swingCache.year,
+      series: __swingCache.series
     }
   };
 });
+
+function topSignedAt(payload, windGw) {
+  const idx = payload.swingCurves.x_points.indexOf(windGw);
+  if (idx < 0) return [];
+  return payload.swingCurves.series
+    .map(s => ({ label: s.label, key: s.key, signed: s.effects[idx], abs: Math.abs(s.effects[idx]) }))
+    .sort((a, b) => b.abs - a.abs)
+    .slice(0, 6);
+}
 
 mkdirSync(join(root, 'data'), { recursive: true });
 writeFileSync(outPath, JSON.stringify(payload, null, 2) + '\n');
@@ -94,6 +112,7 @@ if (errors.length) {
   console.error('PAGE ERRORS:', errors);
   process.exitCode = 1;
 } else {
+  const top30 = topSignedAt(payload, 30);
   console.log('Wrote', outPath);
   console.log(JSON.stringify({
     app_version: payload.app_version,
@@ -101,6 +120,16 @@ if (errors.length) {
     iterations: payload.mcResults.iterations,
     vary_mode: payload.mcResults.vary_mode,
     median: payload.mcResults.summary.median,
-    tornado_top: payload.tornado.rows.slice(0, 3).map(r => r.label)
+    tornado_top: payload.tornado.rows.slice(0, 3).map(r => ({
+      label: r.label,
+      signed: (typeof r.signed === 'number') ? r.signed : (r.cMax - r.cMin),
+      cMin: r.cMin,
+      cMax: r.cMax
+    })),
+    swing_points: payload.swingCurves.x_points.length,
+    swing_top_at_0: topSignedAt(payload, 0),
+    swing_top_at_30: top30,
+    swing_top_at_60: topSignedAt(payload, 60),
+    swing_top_at_90: topSignedAt(payload, 90)
   }, null, 2));
 }

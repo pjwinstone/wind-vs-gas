@@ -17,6 +17,7 @@
   #chart, #sys_cost_chart, #sys_energy_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 360px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; }
   #sys_cost_chart { min-height: 420px; }
   #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 560px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; }
+  #sys_swing_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 520px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; overflow: hidden; }
   #sys_energy_chart { overflow: hidden; }
   .js-plotly-plot, .plot-container, .svg-container { width: 100% !important; max-width: 100%; }
   #summary, #sys_summary { margin: 12px 0; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5; }
@@ -174,6 +175,7 @@
   <div id="sys_energy_chart" class="chart-box"></div>
   <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="ccgt">combined-cycle gas turbine</button> backup; <button type="button" class="hint-term" data-help="ocgt">open-cycle gas turbine</button> backup.</div>
   <div id="sys_tornado_chart" class="chart-box" style="display: none;"></div>
+  <div id="sys_swing_chart" class="chart-box" style="display: none;"></div>
   <div id="sys_summary"></div>
 
   <fieldset>
@@ -222,7 +224,7 @@
   </fieldset>
 
   <h2>Assumptions</h2>
-  <p class="note">Each assumption appears once. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Wind capacity for Figures 2 and 3 and the summary is the red marker on Figure 1, so it has no range.</p>
+  <p class="note">Each assumption appears once. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Wind capacity for Figures 2 to 4 and the summary is the red marker on Figure 1, so it has no range.</p>
   <div class="param-scroll">
     <table class="param-table">
       <thead>
@@ -231,7 +233,7 @@
       <tbody>
         <tr><td>Average electricity demand</td><td data-label="Value"><input id="sys_avg_demand" type="number" step="0.1"></td><td data-label="Min"><input id="sys_avg_demand_min" type="number" step="0.1"></td><td data-label="Max"><input id="sys_avg_demand_max" type="number" step="0.1"></td><td data-label="Units">gigawatts</td></tr>
         <tr><td>Demand growth (weighted towards winter)</td><td data-label="Value"><input id="g_demand" type="number" step="1"></td><td data-label="Min"><input id="g_demand_min" type="number" step="1"></td><td data-label="Max"><input id="g_demand_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
-        <tr><td>Wind capacity for Figures 2 and 3 and the summary (gigawatts)</td><td data-label="Value"><input id="sys_wind_cap" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">gigawatts</td></tr>
+        <tr><td>Wind capacity for Figures 2 to 4 and the summary (gigawatts)</td><td data-label="Value"><input id="sys_wind_cap" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">gigawatts</td></tr>
         <tr><td>Weighted average cost of capital</td><td data-label="Value"><input id="wacc" type="number" step="0.1"></td><td data-label="Min"><input id="wacc_min" type="number" step="0.1"></td><td data-label="Max"><input id="wacc_max" type="number" step="0.1"></td><td data-label="Units">percent</td></tr>
         <tr><td>Value of lost load</td><td data-label="Value"><input id="voll" type="number" step="1000"></td><td data-label="Min"><input id="voll_min" type="number" step="1000"></td><td data-label="Max"><input id="voll_max" type="number" step="1000"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
         <tr><td>Wind capital cost</td><td data-label="Value"><input id="w_capex" type="number" step="10"></td><td data-label="Min"><input id="w_capex_min" type="number" step="10"></td><td data-label="Max"><input id="w_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
@@ -319,22 +321,22 @@
       <button type="button" class="hint-term" data-help="w_cf">Wind capacity factor for the single-plant comparison (percent of full output over a year)</button>
       <input id="w_cf" type="number" step="1">
     </label>
-    <p class="note">This value is used only on this tab (Figure 6). The yearly model on The year tab uses real weather hours instead.</p>
+    <p class="note">This value is used only on this tab (Figure 7). The yearly model on The year tab uses real weather hours instead.</p>
   </fieldset>
 
   <fieldset>
     <legend>Chart settings</legend>
-    <p class="note">These only change what Figure 6 shows. They are not cost assumptions.</p>
+    <p class="note">These only change what Figure 7 shows. They are not cost assumptions.</p>
     <label>
-      <button type="button" class="hint-term" data-help="x_min">Lowest running share shown on Figure 6</button>
+      <button type="button" class="hint-term" data-help="x_min">Lowest running share shown on Figure 7</button>
       <input id="x_min" type="number" step="1">
     </label>
     <label>
-      <button type="button" class="hint-term" data-help="x_max">Highest running share shown on Figure 6</button>
+      <button type="button" class="hint-term" data-help="x_max">Highest running share shown on Figure 7</button>
       <input id="x_max" type="number" step="1">
     </label>
     <label>
-      <button type="button" class="hint-term" data-help="y_max">Top of Figure 6 (pence per kilowatt-hour; 0 = automatic)</button>
+      <button type="button" class="hint-term" data-help="y_max">Top of Figure 7 (pence per kilowatt-hour; 0 = automatic)</button>
       <input id="y_max" type="number" step="1">
     </label>
   </fieldset>
@@ -353,7 +355,7 @@
 
 
 <script>
-const APP_VERSION = "1.8.2";
+const APP_VERSION = "1.9";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -554,7 +556,8 @@ function tornadoDisplayLabel(row) {
 var dbData = null;
 var mcResults = null;
 var __tornadoCache = null;
-var resultsBasis = null; // inputs snapshot used for currently displayed simulation/tornado
+var __swingCache = null;
+var resultsBasis = null; // inputs snapshot used for currently displayed simulation/tornado/swing curves
 
 function snapshotVals() {
   return Object.assign({}, vals());
@@ -614,10 +617,11 @@ async function tryApplyPrecomputedDefaults() {
     var data = await res.json();
     if (!data || data.app_version !== APP_VERSION) return false;
     if (data.defaults_fingerprint !== defaultsFingerprint()) return false;
-    if (!data.mcResults || !data.tornado) return false;
+    if (!data.mcResults || !data.tornado || !data.swingCurves) return false;
     if (!inputsMatchSnapshot(vals(), data.effective_inputs)) return false;
     mcResults = data.mcResults;
     __tornadoCache = data.tornado;
+    __swingCache = data.swingCurves;
     resultsBasis = Object.assign({}, data.effective_inputs);
     return true;
   } catch (e) {
@@ -1240,13 +1244,175 @@ function getSelectedYearHourly(v) {
   return { cf, dem, year };
 }
 
+function tornadoSwingForParam(hourly, shape, base, v, W, p) {
+  const aMin = Object.assign({}, base);
+  const aMax = Object.assign({}, base);
+  const vMin = v[p.key + '_min'];
+  const vMax = v[p.key + '_max'];
+  aMin[p.key] = vMin;
+  aMax[p.key] = vMax;
+  const dMin = dispatchHourlyForScenario(hourly.cf, hourly.dem, W, v, aMin, shape);
+  const dMax = dispatchHourlyForScenario(hourly.cf, hourly.dem, W, v, aMax, shape);
+  const cMin = systemCostFromDispatch(dMin, W, dMin.gasCap, aMin, v.g_ef);
+  const cMax = systemCostFromDispatch(dMax, W, dMax.gasCap, aMax, v.g_ef);
+  const signed = cMax - cMin;
+  return {
+    label: p.label,
+    key: p.key,
+    low: Math.min(cMin, cMax),
+    high: Math.max(cMin, cMax),
+    cMin, cMax,
+    vMin, vMax,
+    swing: Math.abs(signed),
+    signed: signed
+  };
+}
+
+function assumptionDirectionPhrase(row) {
+  const signed = (row && typeof row.signed === 'number') ? row.signed : ((row.cMax || 0) - (row.cMin || 0));
+  const mag = Math.abs(signed).toFixed(2);
+  if (!(Math.abs(signed) > 1e-9)) return 'raising it leaves the cost unchanged';
+  if (signed > 0) return 'raising it raises the cost by ' + mag + ' pence per kilowatt-hour';
+  return 'raising it lowers the cost by ' + mag + ' pence per kilowatt-hour';
+}
+
+function swingWindPoints(v) {
+  const max_w = Math.max(1, v.sys_max_wind);
+  const step = 5;
+  const x_points = [];
+  for (let W = 0; W <= max_w; W += step) x_points.push(W);
+  if (x_points[x_points.length - 1] !== max_w) x_points.push(max_w);
+  if (x_points.indexOf(v.sys_wind_cap) < 0) {
+    x_points.push(v.sys_wind_cap);
+    x_points.sort(function(a, b) { return a - b; });
+  }
+  return x_points;
+}
+
+function nearestSwingIndex(x_points, windCap) {
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < x_points.length; i++) {
+    const d = Math.abs(x_points[i] - windCap);
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+async function computeSwingCurves(v, myGen) {
+  if (myGen == null) myGen = simGeneration;
+  const hourly = getSelectedYearHourly(v);
+  if (!hourly) return null;
+  const shape = buildHourlyDemandShape(hourly.cf.length);
+  const base = centralAssumptions(v);
+  const x_points = swingWindPoints(v);
+  const series = RANGE_PARAMS.map(function(p) {
+    return { key: p.key, label: p.label, effects: [] };
+  });
+
+  for (let wi = 0; wi < x_points.length; wi++) {
+    if (myGen !== simGeneration) return null;
+    const W = x_points[wi];
+    for (let pi = 0; pi < RANGE_PARAMS.length; pi++) {
+      const row = tornadoSwingForParam(hourly, shape, base, v, W, RANGE_PARAMS[pi]);
+      series[pi].effects.push(row.signed);
+    }
+    var pct = Math.min(99, Math.round(100 * (wi + 1) / x_points.length));
+    setSimStatus('Running simulation… sensitivity curves ' + pct + '%');
+    await yieldToUI();
+  }
+  if (myGen !== simGeneration) return null;
+  return { x_points: x_points, series: series, year: hourly.year };
+}
+
+function drawSwingChart(v) {
+  const chartEl = el('sys_swing_chart');
+  if (!chartEl) return;
+  if (!__swingCache || !__swingCache.x_points || !__swingCache.series) {
+    chartEl.style.display = 'none';
+    return;
+  }
+  chartEl.style.display = 'block';
+  const x_points = __swingCache.x_points;
+  const idx = nearestSwingIndex(x_points, v.sys_wind_cap);
+  const ranked = __swingCache.series.map(function(s, i) {
+    const effect = (s.effects && s.effects[idx]) || 0;
+    return { i: i, abs: Math.abs(effect) };
+  }).sort(function(a, b) { return b.abs - a.abs; });
+  const topKeys = {};
+  for (let t = 0; t < Math.min(6, ranked.length); t++) {
+    topKeys[__swingCache.series[ranked[t].i].key] = 1;
+  }
+  const traces = __swingCache.series.map(function(s) {
+    return {
+      x: x_points,
+      y: s.effects,
+      name: s.label,
+      type: 'scatter',
+      mode: 'lines',
+      visible: topKeys[s.key] ? true : 'legendonly',
+      hovertemplate: '%{y:.3f} pence per kilowatt-hour at %{x} gigawatts<extra>%{fullData.name}</extra>'
+    };
+  });
+  Plotly.react('sys_swing_chart', traces, {
+    autosize: true,
+    title: {
+      text: wrapChartTitle('Figure 4: How much each assumption moves the cost at different amounts of wind'),
+      font: { size: isNarrowChart() ? 11 : 12, color: '#333' }
+    },
+    margin: {
+      t: isNarrowChart() ? 72 : 48,
+      r: 16,
+      b: chartWidth() < 420 ? 260 : (isNarrowChart() ? 230 : 170),
+      l: chartWidth() < 420 ? 58 : 72
+    },
+    xaxis: {
+      title: wrapChartTitle('Installed wind capacity (gigawatts)'),
+      fixedrange: true,
+      automargin: true,
+      range: [0, Math.max(1, v.sys_max_wind)],
+      zeroline: false
+    },
+    yaxis: {
+      title: wrapChartTitle('Change in electricity cost when the assumption goes from its minimum to its maximum (pence per kilowatt-hour)'),
+      fixedrange: true,
+      automargin: true,
+      zeroline: true,
+      zerolinecolor: '#4a5568',
+      zerolinewidth: 1.5
+    },
+    legend: Object.assign({}, legendBelow(), {
+      y: chartWidth() < 420 ? -0.72 : (isNarrowChart() ? -0.6 : -0.36)
+    }),
+    shapes: [{
+      type: 'line',
+      x0: v.sys_wind_cap,
+      x1: v.sys_wind_cap,
+      yref: 'paper',
+      y0: 0,
+      y1: 1,
+      line: { dash: 'dot', color: '#e53e3e', width: 1.5 }
+    }],
+    hovermode: 'x unified',
+    dragmode: false
+  }, PLOTLY_CONFIG);
+}
+
 function runTornado(v) {
   const chartEl = el('sys_tornado_chart');
   let baseCost, rows, year;
 
   if (__tornadoCache && __tornadoCache.rows) {
     baseCost = __tornadoCache.baseCost;
-    rows = __tornadoCache.rows;
+    rows = __tornadoCache.rows.map(function(r) {
+      const out = Object.assign({}, r);
+      if (typeof out.signed !== 'number') out.signed = out.cMax - out.cMin;
+      if (typeof out.swing !== 'number') out.swing = Math.abs(out.signed);
+      return out;
+    });
     year = __tornadoCache.year;
   } else {
     const hourly = getSelectedYearHourly(v);
@@ -1261,22 +1427,7 @@ function runTornado(v) {
 
     rows = [];
     RANGE_PARAMS.forEach(p => {
-      const aMin = Object.assign({}, base);
-      const aMax = Object.assign({}, base);
-      aMin[p.key] = v[p.key + '_min'];
-      aMax[p.key] = v[p.key + '_max'];
-      const dMin = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMin, shape);
-      const dMax = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMax, shape);
-      const cMin = systemCostFromDispatch(dMin, v.sys_wind_cap, dMin.gasCap, aMin, v.g_ef);
-      const cMax = systemCostFromDispatch(dMax, v.sys_wind_cap, dMax.gasCap, aMax, v.g_ef);
-      rows.push({
-        label: p.label,
-        key: p.key,
-        low: Math.min(cMin, cMax),
-        high: Math.max(cMin, cMax),
-        cMin, cMax,
-        swing: Math.abs(cMax - cMin)
-      });
+      rows.push(tornadoSwingForParam(hourly, shape, base, v, v.sys_wind_cap, p));
     });
     rows.sort((a, b) => b.swing - a.swing);
     year = hourly.year;
@@ -1285,18 +1436,34 @@ function runTornado(v) {
   if (chartEl) {
     chartEl.style.display = 'block';
     const labels = rows.map(tornadoDisplayLabel).reverse();
-    const lows = rows.map(r => r.low - baseCost).reverse();
-    const widths = rows.map(r => r.swing).reverse();
-    const hover = rows.map(r => `${r.label}. At the minimum: ${r.cMin.toFixed(2)} pence. At the maximum: ${r.cMax.toFixed(2)} pence. Usual cost: ${baseCost.toFixed(2)} pence per kilowatt-hour.`).reverse();
+    const minDeltas = rows.map(r => r.cMin - baseCost).reverse();
+    const maxDeltas = rows.map(r => r.cMax - baseCost).reverse();
+    const hoverMin = rows.map(r => {
+      const vmin = (r.vMin != null) ? r.vMin : 'min';
+      const vmax = (r.vMax != null) ? r.vMax : 'max';
+      return `${r.label}. Assumption at its minimum (${vmin}): ${r.cMin.toFixed(2)} pence per kilowatt-hour. Assumption at its maximum (${vmax}): ${r.cMax.toFixed(2)}. Usual cost: ${baseCost.toFixed(2)}. ${assumptionDirectionPhrase(r)}.`;
+    }).reverse();
+    const hoverMax = hoverMin.slice();
     Plotly.react('sys_tornado_chart', [{
       y: labels,
-      x: widths,
-      base: lows,
+      x: minDeltas,
       orientation: 'h',
       type: 'bar',
+      name: 'Assumption at its minimum',
       marker: { color: '#2b6cb0' },
-      customdata: hover,
-      hovertemplate: '%{customdata}<br>Cost changes by %{x:.2f} pence per kilowatt-hour<extra></extra>'
+      customdata: hoverMin,
+      hovertemplate: '%{customdata}<extra></extra>',
+      legendgroup: 'tornado-ends'
+    }, {
+      y: labels,
+      x: maxDeltas,
+      orientation: 'h',
+      type: 'bar',
+      name: 'Assumption at its maximum',
+      marker: { color: '#dd6b20' },
+      customdata: hoverMax,
+      hovertemplate: '%{customdata}<extra></extra>',
+      legendgroup: 'tornado-ends'
     }, {
       y: labels,
       x: labels.map(() => 0),
@@ -1311,18 +1478,34 @@ function runTornado(v) {
       margin: {
         t: isNarrowChart() ? 72 : 48,
         r: chartWidth() < 420 ? 14 : 16,
-        b: 56,
+        b: isNarrowChart() ? 90 : 72,
         l: chartWidth() < 420 ? 88 : (isNarrowChart() ? 110 : 8)
       },
-      height: chartWidth() < 420 ? Math.max(620, 32 * rows.length + 180) : undefined,
-      xaxis: { title: wrapChartTitle('Change in yearly cost (pence per kilowatt-hour)'), fixedrange: true, zeroline: true, automargin: true },
+      height: chartWidth() < 420 ? Math.max(660, 32 * rows.length + 220) : undefined,
+      xaxis: {
+        title: wrapChartTitle('Change in yearly cost from the usual value (pence per kilowatt-hour)'),
+        fixedrange: true,
+        zeroline: true,
+        zerolinecolor: '#4a5568',
+        zerolinewidth: 1.5,
+        automargin: true
+      },
       yaxis: {
         fixedrange: true,
         automargin: chartWidth() >= 420,
         tickfont: { size: chartWidth() < 420 ? 10 : (isNarrowChart() ? 10 : 11) }
       },
       bargap: chartWidth() < 420 ? 0.32 : 0.15,
-      showlegend: false,
+      barmode: 'overlay',
+      showlegend: true,
+      legend: {
+        orientation: 'h',
+        y: isNarrowChart() ? -0.18 : -0.12,
+        yanchor: 'top',
+        x: 0,
+        xanchor: 'left',
+        font: { size: isNarrowChart() ? 9 : 10 }
+      },
       dragmode: false
     }, PLOTLY_CONFIG);
   }
@@ -1350,6 +1533,7 @@ function setSimStatus(text) {
 async function startSimulation() {
   var myGen = ++simGeneration;
   __tornadoCache = null;
+  __swingCache = null;
   setSimStatus('Running simulation… 0%');
   var btn = el('run_mc_btn');
   if (btn) {
@@ -1360,6 +1544,13 @@ async function startSimulation() {
   var ok = false;
   try {
     ok = await runStochasticSimulation(myGen);
+    if (ok && myGen === simGeneration) {
+      setSimStatus('Running simulation… sensitivity curves 0%');
+      var swing = await computeSwingCurves(vals(), myGen);
+      if (myGen !== simGeneration) return;
+      if (!swing) ok = false;
+      else __swingCache = swing;
+    }
   } catch (e) {
     if (myGen === simGeneration) console.warn(e);
   }
@@ -1370,6 +1561,13 @@ async function startSimulation() {
     if (mcResults && mcResults.summary) {
       console.log('MC_SUMMARY', JSON.stringify(mcResults.summary));
       console.log('MC_META', JSON.stringify({ iterations: mcResults.iterations, N_weather: mcResults.N_weather, vary_mode: mcResults.vary_mode }));
+    }
+    if (__swingCache && __swingCache.series) {
+      var selIdx = nearestSwingIndex(__swingCache.x_points, vals().sys_wind_cap);
+      console.log('SWING_TOP6', JSON.stringify(__swingCache.series.map(function(s) {
+        var effect = (s.effects && s.effects[selIdx]) || 0;
+        return { key: s.key, label: s.label, signed: effect, abs: Math.abs(effect) };
+      }).sort(function(a, b) { return b.abs - a.abs; }).slice(0, 6)));
     }
     draw();
   } else {
@@ -1592,7 +1790,7 @@ function draw() {
     hovertemplate: '%{x:.2f}% of rated output: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: wrapChartTitle('Figure 4: How often wind runs at each share of full output'), font: { size: 11 } },
+    title: { text: wrapChartTitle('Figure 5: How often wind runs at each share of full output'), font: { size: 11 } },
     xaxis: { ...commonHistLayout.xaxis, title: wrapChartTitle('Share of rated wind output (%)') }
   }, PLOTLY_CONFIG);
 
@@ -1604,7 +1802,7 @@ function draw() {
     hovertemplate: '%{x:.2f}% of average demand: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: wrapChartTitle('Figure 5: How often demand sits at each level'), font: { size: 11 } },
+    title: { text: wrapChartTitle('Figure 6: How often demand sits at each level'), font: { size: 11 } },
     xaxis: { ...commonHistLayout.xaxis, title: wrapChartTitle('Demand compared with the average (%)') }
   }, PLOTLY_CONFIG);
 
@@ -1814,6 +2012,7 @@ function draw() {
   Plotly.react('sys_cost_chart', tracesB, layoutB, PLOTLY_CONFIG);
 
   const tornado = runTornado(v);
+  drawSwingChart(v);
 
   const w_share = res_current.windShare.toFixed(1);
   const curtail_pct = res_current.curtailmentPct.toFixed(1);
@@ -1871,9 +2070,25 @@ function draw() {
 
   if (tornado && tornado.rows) {
     window.__tornado = tornado;
-    const top = tornado.rows.slice(0, 3).map(r => `${r.label} (changes the cost by ${r.swing.toFixed(2)} pence per kilowatt-hour)`).join('; ');
-    console.log('TORNADO_TOP3', JSON.stringify(tornado.rows.slice(0, 3).map(r => ({ label: r.label, swing: r.swing, cMin: r.cMin, cMax: r.cMax, base: tornado.baseCost }))));
-    summaryText += `<br><div style="margin-top: 8px; font-size: 0.85rem;"><b>Assumptions that move the yearly cost most, at ${v.sys_wind_cap} gigawatts of wind, using ${tornado.year} hourly weather:</b> ${top}. The worst case across all the simulated years is the figure to plan for, because the lights must stay on even in the worst year.</div>`;
+    const topRows = tornado.rows.slice(0, 3).map(function(r) {
+      if (typeof r.signed !== 'number') r.signed = r.cMax - r.cMin;
+      return r;
+    });
+    const top = topRows.map(function(r) {
+      return r.label + ' (' + assumptionDirectionPhrase(r) + ')';
+    }).join('; ');
+    console.log('TORNADO_TOP3', JSON.stringify(topRows.map(r => ({ label: r.label, swing: r.swing, signed: r.signed, cMin: r.cMin, cMax: r.cMax, base: tornado.baseCost }))));
+    let directionNote = '';
+    const growth = tornado.rows.find(function(r) { return r.key === 'g_demand'; });
+    if (growth) {
+      if (typeof growth.signed !== 'number') growth.signed = growth.cMax - growth.cMin;
+      if (growth.signed < -1e-9) {
+        directionNote = ' Higher demand growth can lower the cost per kilowatt-hour because fixed build and keep-ready costs are spread over more electricity, and gas backup is auto-sized to the reliability standard rather than held fixed.';
+      } else if (growth.signed > 1e-9) {
+        directionNote = ' Higher demand growth raises the cost per kilowatt-hour in this run.';
+      }
+    }
+    summaryText += `<br><div style="margin-top: 8px; font-size: 0.85rem;"><b>Assumptions that move the yearly cost most, at ${v.sys_wind_cap} gigawatts of wind, using ${tornado.year} hourly weather:</b> ${top}.${directionNote} The worst case across all the simulated years is the figure to plan for, because the lights must stay on even in the worst year.</div>`;
   }
 
   el('sys_summary').innerHTML = summaryText;
@@ -1916,7 +2131,7 @@ function draw() {
   const shapesOriginal = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
   const layoutOriginal = {
     autosize: true,
-    title: { text: wrapChartTitle('Figure 6: Cost of generating electricity against how fully the plant runs'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
+    title: { text: wrapChartTitle('Figure 7: Cost of generating electricity against how fully the plant runs'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
     margin: { t: isNarrowChart() ? 52 : 40, r: 16, b: isNarrowChart() ? 150 : 120, l: 56 },
     xaxis: { title: wrapChartTitle('How fully the plant runs (%)'), fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot', automargin: true },
     yaxis: { title: wrapChartTitle('Cost of generating electricity (pence per kilowatt-hour)'), rangemode: 'tozero', fixedrange: true, automargin: true },
@@ -1983,7 +2198,7 @@ function syncYearMirrors() {
 
 function resizeVisibleCharts() {
   if (!window.Plotly) return;
-  ['sys_cost_chart', 'sys_energy_chart', 'sys_tornado_chart', 'wind-hist-chart', 'demand-hist-chart', 'chart'].forEach(function(id) {
+  ['sys_cost_chart', 'sys_energy_chart', 'sys_tornado_chart', 'sys_swing_chart', 'wind-hist-chart', 'demand-hist-chart', 'chart'].forEach(function(id) {
     var node = el(id);
     if (node && node.offsetParent !== null && node.clientWidth > 0) {
       try {
@@ -2100,6 +2315,7 @@ async function resetToDefaults() {
   if (!used) {
     mcResults = null;
     __tornadoCache = null;
+    __swingCache = null;
     resultsBasis = null;
   }
   draw();
@@ -2110,14 +2326,14 @@ if (el('reset_top')) el('reset_top').onclick = () => { resetToDefaults(); };
 const HELP = {
   sys_avg_demand: 'Average electricity demand is the typical power the country uses across the year. It matters because higher demand means more gas, and a greater chance that supply falls short. Choosing a real year sets this to that year’s average. The usual range is about 26 to 31 gigawatts.',
   g_demand: 'Demand growth (weighted towards winter) raises electricity use, with a bigger rise in winter. Higher growth raises the busiest hours and the gas backup needed to keep the lights on. The usual value is zero, because the chosen year already sets demand.',
-  sys_wind_cap: 'Wind capacity for Figures 2 and 3 and the summary sets the red dotted marker on Figure 1 and the wind level used for Figure 2, Figure 3 and the summary numbers. The Figure 1 curves themselves sweep all wind capacities up to the chart maximum, so this input has no minimum or maximum. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
+  sys_wind_cap: 'Wind capacity for Figures 2 to 4 and the summary sets the red dotted marker on Figure 1 and the wind level used for Figure 2, Figure 3, Figure 4 and the summary numbers. The Figure 1 curves themselves sweep all wind capacities up to the chart maximum, so this input has no minimum or maximum. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
   wacc: 'The weighted average cost of capital is the blended interest rate that investors and lenders require. It sets how much every pound of capital cost adds to each year’s bill, through the capital recovery factor. A higher rate therefore hits capital-heavy wind harder than fuel-heavy gas. The usual value of 7 percent is an illustrative placeholder.',
   voll: 'The value of lost load is the cost charged when demand cannot be met, for each megawatt-hour that goes unserved. It makes a shortage show up in the yearly cost. The usual £17,000 per megawatt-hour follows the London Economics 2013 study used when Great Britain set its reliability rules.',
   w_capex: 'Wind capital cost is what it costs to build the wind farm, per kilowatt, before interest. It is spread over the working life and is usually the largest part of wind cost. The usual £1,400 per kilowatt is an illustrative placeholder.',
   w_life: 'Wind operating lifetime is how many years the wind farm is expected to run. A longer life spreads the build cost more thinly, so each year costs less. The usual 25 years is an illustrative placeholder.',
   w_fom: 'Wind fixed operations and maintenance is the yearly cost of looking after the wind farm, per kilowatt, even when the turbines are still. The usual £30 per kilowatt per year is an illustrative placeholder.',
   w_vom: 'Wind variable operations and maintenance is the extra upkeep cost for each unit of electricity the turbines generate. The usual £5 per megawatt-hour is an illustrative placeholder.',
-  w_cf: 'Wind capacity factor for the single-plant comparison is how much of a wind farm’s full output it produces on average over a year. It is used only on the Cost of one plant tab (Figure 6). The yearly model uses the hour-by-hour wind record instead. The usual 30 percent is an illustrative planning figure.',
+  w_cf: 'Wind capacity factor for the single-plant comparison is how much of a wind farm’s full output it produces on average over a year. It is used only on the Cost of one plant tab (Figure 7). The yearly model uses the hour-by-hour wind record instead. The usual 30 percent is an illustrative planning figure.',
   w_cf_uplift: 'Extra wind output raises every hour’s wind output by this percentage, but never above full output. It is a simple way to try better sites or newer turbines. The usual value is zero, so the chosen year is used as recorded.',
   g_capex: 'Combined-cycle capital cost is what it costs to build this kind of gas plant, per kilowatt. It sets the yearly cost of the gas plants that run for many hours. The usual £800 per kilowatt is an illustrative placeholder.',
   g_life: 'Combined-cycle operating lifetime is how many years the plant is expected to run. A longer life lowers the yearly cost of building it, and can change how much of the gas fleet is combined-cycle rather than open-cycle. The usual 25 years is an illustrative placeholder.',
@@ -2134,9 +2350,9 @@ const HELP = {
   o_fom: 'Open-cycle fixed operations and maintenance is the yearly cost of keeping the plant ready, per kilowatt. Together with the build cost, it sets the value of lost load implied by the backup fleet. The usual £7.30 per kilowatt per year is £7,300 per megawatt per year from Electricity Generation Costs 2023. The range is a placeholder.',
   o_vom: 'Open-cycle variable operations and maintenance is the upkeep cost of each unit of electricity the plant generates, not counting fuel. It raises the cost of running the plant and can change how the gas fleet is split. The usual £1 per megawatt-hour follows Electricity Generation Costs 2023. The range is a placeholder.',
   o_eff: 'Open-cycle efficiency is the share of the gas’s energy that becomes electricity. It is lower than for combined-cycle plant, so open-cycle electricity costs more to run. The usual 34 percent follows Electricity Generation Costs 2023. The range is a placeholder.',
-  x_min: 'Lowest running share shown on Figure 6. It only changes what the Cost of one plant chart shows. The usual value is 5 percent.',
-  x_max: 'Highest running share shown on Figure 6. It only changes what the Cost of one plant chart shows. The usual value is 95 percent.',
-  y_max: 'Top of Figure 6 in pence per kilowatt-hour. Zero lets the chart choose the scale. The usual value is zero.',
+  x_min: 'Lowest running share shown on Figure 7. It only changes what the Cost of one plant chart shows. The usual value is 5 percent.',
+  x_max: 'Highest running share shown on Figure 7. It only changes what the Cost of one plant chart shows. The usual value is 95 percent.',
+  y_max: 'Top of Figure 7 in pence per kilowatt-hour. Zero lets the chart choose the scale. The usual value is zero.',
   lcoe: 'The levelised cost of electricity is the average cost of generating one unit of electricity over the plant’s life, including building it, looking after it, fuel and carbon. It lets wind and gas be compared when each runs for a stated share of the time. It is a cost of generation, not a household bill.',
   lole: 'The reliability standard is the most hours in a year when demand may be higher than the power that can be supplied. Gas backup is sized so that this happens for no more than those hours. The usual 3 hours a year is Great Britain’s standard from the 2013 electricity market reform and the 2014 capacity market rules.',
   ccgt: 'A combined-cycle gas turbine uses a gas turbine and then a steam turbine, so it wastes less gas and is cheaper to run for many hours. On this page it supplies the gas plants that run for longer, and the hour-by-hour model charges a cost each time it starts.',
@@ -2228,6 +2444,7 @@ fetchDataset().then(async () => {
     // at startup so results always appear. Later input edits only set the warning.
     mcResults = null;
     __tornadoCache = null;
+    __swingCache = null;
     resultsBasis = null;
     draw();
     await startSimulation();

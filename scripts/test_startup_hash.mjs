@@ -1,5 +1,5 @@
 /**
- * Startup / hash / layout checks for v1.8.2.
+ * Startup / hash / layout checks for v1.9.
  * Usage: node scripts/test_startup_hash.mjs
  */
 import { chromium } from 'playwright';
@@ -91,7 +91,7 @@ async function newPage(viewport) {
   if (!String(snap.fetchUrl || '').includes('default_results.json?v=')) {
     throw new Error('Expected cache-busting fetch URL, got ' + snap.fetchUrl);
   }
-  await page.screenshot({ path: join(outDir, 'v182-bare-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v19-bare-390.png'), fullPage: false });
   results.push({ case: 'bare-url-390', ok: true, snap });
   await page.close();
 }
@@ -102,14 +102,14 @@ async function newPage(viewport) {
   const oldHash = '#wacc=7&w_capex=1400&sys_wind_cap=30&selected_year=2022&iterations=1000&vary_mode=Both&auto_gas=1';
   await page.goto(base + oldHash, { waitUntil: 'networkidle' });
   const snap = await waitForReady(page, { expectMismatch: false, waitForSim: false });
-  if (snap.hash && snap.hash.includes('wacc=') && !snap.hash.includes('v=1.8.2')) {
+  if (snap.hash && snap.hash.includes('wacc=') && !snap.hash.includes('v=1.9')) {
     // After ignore+clear, draw() may rewrite a current-version hash — that is fine,
     // but it must include v=APP_VERSION if present.
   }
-  const hashOk = !snap.hash || snap.hash.includes('v=1.8.2') || snap.hash === '#' || snap.hash === '';
+  const hashOk = !snap.hash || snap.hash.includes('v=1.9') || snap.hash === '#' || snap.hash === '';
   if (!hashOk) throw new Error('Old hash was not cleared/replaced: ' + snap.hash);
   if (snap.wacc !== '7') throw new Error('Expected defaults after old hash clear');
-  await page.screenshot({ path: join(outDir, 'v182-old-hash-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v19-old-hash-390.png'), fullPage: false });
   results.push({ case: 'old-v17-hash', ok: true, snap: { hash: snap.hash, mismatch: snap.mismatch, hasMc: snap.hasMc } });
   await page.close();
 }
@@ -117,11 +117,11 @@ async function newPage(viewport) {
 // 3) Same-version hash with one changed input → auto-run once, then no mismatch
 {
   const page = await newPage({ width: 390, height: 844 });
-  await page.goto(base + '#v=1.8.2&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
+  await page.goto(base + '#v=1.9&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
   const snap = await waitForReady(page, { expectMismatch: false, waitForSim: true });
   if (snap.wacc !== '8') throw new Error('Expected wacc=8 from same-version hash, got ' + snap.wacc);
   // Missing params should default; wacc stays 8
-  await page.screenshot({ path: join(outDir, 'v182-changed-hash-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v19-changed-hash-390.png'), fullPage: false });
   // After load, changing an input should warn and NOT auto-run
   await page.fill('#wacc', '9');
   await page.waitForTimeout(400);
@@ -151,15 +151,25 @@ async function newPage(viewport) {
     document.getElementById('sys_energy_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v182-figure2-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v19-figure2-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v182-figure3-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v19-figure3-390.png'), fullPage: false });
+  await page.evaluate(() => {
+    document.getElementById('sys_swing_chart').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  const swingVisible = await page.evaluate(() => {
+    const n = document.getElementById('sys_swing_chart');
+    return !!(n && n.style.display !== 'none' && n.clientWidth > 0);
+  });
+  if (!swingVisible) throw new Error('Expected Figure 4 swing chart to be visible at 390px');
+  await page.screenshot({ path: join(outDir, 'v19-figure4-390.png'), fullPage: false });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: join(outDir, 'v182-menubar-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v19-menubar-390.png'), fullPage: false });
 
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
@@ -195,7 +205,7 @@ async function newPage(viewport) {
   const page = await newPage({ width: 768, height: 1024 });
   await page.goto(base, { waitUntil: 'networkidle' });
   await waitForReady(page, { expectMismatch: false });
-  await page.screenshot({ path: join(outDir, 'v182-menubar-768.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v19-menubar-768.png'), fullPage: false });
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
     const tab = document.getElementById('tab_btn_main');
@@ -214,6 +224,6 @@ async function newPage(viewport) {
 await browser.close();
 server.close();
 
-writeFileSync(join(outDir, 'v182-test-results.json'), JSON.stringify(results, null, 2));
+writeFileSync(join(outDir, 'v19-test-results.json'), JSON.stringify(results, null, 2));
 console.log(JSON.stringify(results, null, 2));
 console.log('All startup/hash/layout checks passed.');
