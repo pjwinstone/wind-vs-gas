@@ -1,5 +1,5 @@
 /**
- * Startup / hash / layout checks for v1.9.3.
+ * Startup / hash / layout checks for v1.9.4.
  * Usage: node scripts/test_startup_hash.mjs
  */
 import { chromium } from 'playwright';
@@ -117,7 +117,7 @@ async function newPage(viewport) {
 // 3) Same-version hash with one changed input → auto-run once, then no mismatch
 {
   const page = await newPage({ width: 390, height: 844 });
-  await page.goto(base + '#v=1.9.3&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
+  await page.goto(base + '#v=1.9.4&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
   const snap = await waitForReady(page, { expectMismatch: false, waitForSim: true });
   if (snap.wacc !== '8') throw new Error('Expected wacc=8 from same-version hash, got ' + snap.wacc);
   // Missing params should default; wacc stays 8
