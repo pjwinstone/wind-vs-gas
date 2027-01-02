@@ -14,7 +14,10 @@
   legend { font-weight: 600; padding: 0 4px; }
   label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .9rem; margin: 6px 0; }
   input, select { width: 100%; max-width: 140px; min-height: 36px; padding: 4px 6px; font-size: 16px; box-sizing: border-box; }
-  #chart, #sys_cost_chart, #sys_energy_chart, #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 360px; margin-bottom: 12px; }
+  #chart, #sys_cost_chart, #sys_energy_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 360px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; }
+  #sys_cost_chart { min-height: 420px; }
+  #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 560px; margin-bottom: 12px; width: 100%; max-width: 100%; box-sizing: border-box; }
+  .js-plotly-plot, .plot-container, .svg-container { width: 100% !important; max-width: 100%; }
   #summary, #sys_summary { margin: 12px 0; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5; }
   .note { font-size: .8rem; color: #666; margin-top: 8px; line-height: 1.4; }
   button { margin: 4px 4px 0 0; padding: 10px 12px; font-size: .95rem; cursor: pointer; min-height: 44px; }
@@ -64,8 +67,8 @@
   #sim_status { margin-top: 6px; }
   .tab-panel[hidden] { display: none; }
   .settings-grid { display: block; }
-  .chart-box { width: 100%; }
-  #wind-hist-chart, #demand-hist-chart { width: 100%; max-width: 100%; height: 180px; background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+  .chart-box { width: 100%; max-width: 100%; box-sizing: border-box; }
+  #wind-hist-chart, #demand-hist-chart { width: 100%; max-width: 100%; height: 180px; background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 8px; box-sizing: border-box; }
   .param-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
   .param-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
   .param-table th, .param-table td { padding: 6px; border-bottom: 1px solid #eee; text-align: left; vertical-align: middle; }
@@ -279,7 +282,7 @@
 
 
 <script>
-const APP_VERSION = "1.8";
+const APP_VERSION = "1.8.1";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -346,14 +349,105 @@ const WIND_MIDPOINTS = [3.75, 11.25, 18.75, 26.25, 33.75, 41.25, 48.75, 56.25, 6
 const DEMAND_MIDPOINTS = [63.75, 71.25, 78.75, 86.25, 93.75, 101.25, 108.75, 116.25, 123.75, 131.25, 138.75, 146.25];
 
 const commonHistLayout = {
-  margin: { t: 25, r: 10, b: 25, l: 35 },
-  xaxis: { fixedrange: true },
-  yaxis: { fixedrange: true, ticksuffix: '%' },
+  autosize: true,
+  margin: { t: 36, r: 12, b: 40, l: 40 },
+  xaxis: { fixedrange: true, automargin: true },
+  yaxis: { fixedrange: true, ticksuffix: '%', automargin: true },
   hovermode: 'x',
   dragmode: false,
   showlegend: false,
   font: { size: 9 }
 };
+
+const PLOTLY_CONFIG = { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false };
+
+function chartWidth() {
+  return window.innerWidth || document.documentElement.clientWidth || 1024;
+}
+
+function isNarrowChart() {
+  return chartWidth() < 768;
+}
+
+function wrapChartTitle(text) {
+  if (!isNarrowChart() || !text) return text;
+  var max = chartWidth() < 420 ? 28 : 40;
+  if (text.length <= max) return text;
+  var mid = Math.floor(text.length / 2);
+  var i;
+  for (i = mid; i >= 12; i--) {
+    if (text.charAt(i) === ' ' || text.charAt(i) === ',') {
+      return text.slice(0, i) + '<br>' + text.slice(i + 1);
+    }
+  }
+  for (i = mid; i < text.length - 8; i++) {
+    if (text.charAt(i) === ' ' || text.charAt(i) === ',') {
+      return text.slice(0, i) + '<br>' + text.slice(i + 1);
+    }
+  }
+  return text;
+}
+
+function legendBelow() {
+  return {
+    orientation: 'h',
+    y: isNarrowChart() ? -0.55 : -0.32,
+    yanchor: 'top',
+    x: 0,
+    xanchor: 'left',
+    font: { size: isNarrowChart() ? 8 : 9 },
+    tracegroupgap: 4
+  };
+}
+
+var TORNADO_SHORT_LABELS = {
+  wacc: 'Cost of capital',
+  voll: 'Lost load value',
+  w_capex: 'Wind capital cost',
+  w_life: 'Wind lifetime',
+  w_fom: 'Wind fixed O&M',
+  w_vom: 'Wind variable O&M',
+  w_cf_uplift: 'Extra wind output',
+  g_capex: 'CCGT capital cost',
+  g_life: 'CCGT lifetime',
+  g_fom: 'CCGT fixed O&M',
+  g_vom: 'CCGT variable O&M',
+  g_eff: 'CCGT efficiency',
+  g_price: 'Gas price',
+  g_carbon: 'Carbon price',
+  g_start: 'CCGT start cost',
+  g_cycle: 'Pattern start cost',
+  o_capex: 'OCGT capital cost',
+  o_life: 'OCGT lifetime',
+  o_fom: 'OCGT fixed O&M',
+  o_vom: 'OCGT variable O&M',
+  o_eff: 'OCGT efficiency',
+  sys_avg_demand: 'Average demand',
+  g_demand: 'Demand growth'
+};
+
+function wrapTornadoLabel(label) {
+  if (!label) return label;
+  var max = chartWidth() < 420 ? 18 : (chartWidth() < 768 ? 24 : 40);
+  if (label.length <= max) return label;
+  var parts = [];
+  var rest = label;
+  while (rest.length > max) {
+    var cut = rest.lastIndexOf(' ', max);
+    if (cut < 6) cut = max;
+    parts.push(rest.slice(0, cut));
+    rest = rest.slice(cut).replace(/^\s+/, '');
+  }
+  if (rest) parts.push(rest);
+  return parts.join('<br>');
+}
+
+function tornadoDisplayLabel(row) {
+  if (chartWidth() < 500 && row && row.key && TORNADO_SHORT_LABELS[row.key]) {
+    return TORNADO_SHORT_LABELS[row.key];
+  }
+  return wrapTornadoLabel(row.label);
+}
 
 // Global variables for historical data and Monte Carlo results
 var dbData = null;
@@ -1080,10 +1174,10 @@ function runTornado(v) {
 
   if (chartEl) {
     chartEl.style.display = 'block';
-    const labels = rows.map(r => r.label).reverse();
+    const labels = rows.map(tornadoDisplayLabel).reverse();
     const lows = rows.map(r => r.low - baseCost).reverse();
     const widths = rows.map(r => r.swing).reverse();
-    const hover = rows.map(r => `At the minimum: ${r.cMin.toFixed(2)} pence. At the maximum: ${r.cMax.toFixed(2)} pence. Usual cost: ${baseCost.toFixed(2)} pence per kilowatt-hour.`).reverse();
+    const hover = rows.map(r => `${r.label}. At the minimum: ${r.cMin.toFixed(2)} pence. At the maximum: ${r.cMax.toFixed(2)} pence. Usual cost: ${baseCost.toFixed(2)} pence per kilowatt-hour.`).reverse();
     Plotly.react('sys_tornado_chart', [{
       y: labels,
       x: widths,
@@ -1092,7 +1186,7 @@ function runTornado(v) {
       type: 'bar',
       marker: { color: '#2b6cb0' },
       customdata: hover,
-      hovertemplate: '%{y}: cost changes by %{x:.2f} pence per kilowatt-hour<br>%{customdata}<extra></extra>'
+      hovertemplate: '%{customdata}<br>Cost changes by %{x:.2f} pence per kilowatt-hour<extra></extra>'
     }, {
       y: labels,
       x: labels.map(() => 0),
@@ -1102,14 +1196,15 @@ function runTornado(v) {
       hoverinfo: 'skip',
       showlegend: false
     }], {
-      title: { text: `Figure 3: How much each assumption moves the yearly cost, at ${v.sys_wind_cap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour.`, font: { size: 12, color: '#333' } },
-      margin: { t: 40, r: 20, b: 40, l: 120 },
-      xaxis: { title: 'Change in yearly cost (pence per kilowatt-hour)', fixedrange: true, zeroline: true },
-      yaxis: { fixedrange: true, automargin: true },
+      autosize: true,
+      title: { text: wrapChartTitle(`Figure 3: How much each assumption moves the yearly cost, at ${v.sys_wind_cap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour.`), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
+      margin: { t: isNarrowChart() ? 64 : 48, r: 16, b: 56, l: 8 },
+      xaxis: { title: wrapChartTitle('Change in yearly cost (pence per kilowatt-hour)'), fixedrange: true, zeroline: true, automargin: true },
+      yaxis: { fixedrange: true, automargin: true, tickfont: { size: isNarrowChart() ? 10 : 11 } },
       bargap: 0.15,
       showlegend: false,
       dragmode: false
-    }, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
+    }, PLOTLY_CONFIG);
   }
   return { baseCost, rows, year };
 }
@@ -1377,9 +1472,9 @@ function draw() {
     hovertemplate: '%{x:.2f}% of rated output: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: 'Figure 4: How often wind runs at each share of full output', font: { size: 11 } },
-    xaxis: { ...commonHistLayout.xaxis, title: 'Share of rated wind output (%)' }
-  }, { responsive: true, displaylogo: false, displayModeBar: false });
+    title: { text: wrapChartTitle('Figure 4: How often wind runs at each share of full output'), font: { size: 11 } },
+    xaxis: { ...commonHistLayout.xaxis, title: wrapChartTitle('Share of rated wind output (%)') }
+  }, PLOTLY_CONFIG);
 
   Plotly.react('demand-hist-chart', [{
     x: DEMAND_MIDPOINTS,
@@ -1389,9 +1484,9 @@ function draw() {
     hovertemplate: '%{x:.2f}% of average demand: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: 'Figure 5: How often demand sits at each level', font: { size: 11 } },
-    xaxis: { ...commonHistLayout.xaxis, title: '% of Average Demand' }
-  }, { responsive: true, displaylogo: false, displayModeBar: false });
+    title: { text: wrapChartTitle('Figure 5: How often demand sits at each level'), font: { size: 11 } },
+    xaxis: { ...commonHistLayout.xaxis, title: wrapChartTitle('Demand compared with the average (%)') }
+  }, PLOTLY_CONFIG);
 
   // 4. Run calculations for current wind capacity
   const gasMWh = v.g_price / 100 / THERM_MWH;
@@ -1461,17 +1556,18 @@ function draw() {
   ];
 
   const layoutA = {
-    title: { text: 'Figure 2: Where the year’s electricity comes from', font: { size: 12, color: '#333' } },
-    margin: { t: 40, r: 20, b: 120, l: 50 },
+    autosize: true,
+    title: { text: wrapChartTitle('Figure 2: Where the year’s electricity comes from'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
+    margin: { t: isNarrowChart() ? 52 : 40, r: 16, b: isNarrowChart() ? 140 : 120, l: 48 },
     barmode: 'stack',
-    yaxis: { title: 'Electricity in a year (terawatt-hours)', rangemode: 'tozero', fixedrange: true },
-    xaxis: { fixedrange: true },
-    legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
+    yaxis: { title: wrapChartTitle('Electricity in a year (terawatt-hours)'), rangemode: 'tozero', fixedrange: true, automargin: true },
+    xaxis: { fixedrange: true, automargin: true },
+    legend: legendBelow(),
     hovermode: 'x unified',
     dragmode: false
   };
 
-  Plotly.react('sys_energy_chart', tracesA, layoutA, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
+  Plotly.react('sys_energy_chart', tracesA, layoutA, PLOTLY_CONFIG);
 
   const wind_caps = [];
   const system_costs = [];
@@ -1573,12 +1669,13 @@ function draw() {
   }
 
   const layoutB = {
-    title: { text: 'Figure 1: Cost of electricity against installed wind capacity', font: { size: 12, color: '#333' } },
-    margin: { t: 40, r: 50, b: 120, l: 50 },
-    xaxis: { title: 'Installed wind capacity (gigawatts)', fixedrange: true },
-    yaxis: { title: 'Yearly cost (pence per kilowatt-hour)', rangemode: 'tozero', fixedrange: true },
-    yaxis2: { title: 'Gas running share / wind share of demand (%)', range: [0, 100], fixedrange: true, overlaying: 'y', side: 'right' },
-    legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
+    autosize: true,
+    title: { text: wrapChartTitle('Figure 1: Cost of electricity against installed wind capacity'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
+    margin: { t: isNarrowChart() ? 52 : 40, r: isNarrowChart() ? 44 : 56, b: isNarrowChart() ? 210 : 140, l: 48 },
+    xaxis: { title: wrapChartTitle('Installed wind capacity (gigawatts)'), fixedrange: true, automargin: true },
+    yaxis: { title: wrapChartTitle('Yearly cost (pence per kilowatt-hour)'), rangemode: 'tozero', fixedrange: true, automargin: true },
+    yaxis2: { title: wrapChartTitle(isNarrowChart() ? 'Gas running / wind share (%)' : 'Gas running share / wind share of demand (%)'), range: [0, 100], fixedrange: true, overlaying: 'y', side: 'right', automargin: true },
+    legend: legendBelow(),
     shapes: [
       {
         type: 'line',
@@ -1594,7 +1691,7 @@ function draw() {
     dragmode: false
   };
 
-  Plotly.react('sys_cost_chart', tracesB, layoutB, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
+  Plotly.react('sys_cost_chart', tracesB, layoutB, PLOTLY_CONFIG);
 
   const tornado = runTornado(v);
 
@@ -1698,15 +1795,16 @@ function draw() {
   ];
   const shapesOriginal = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
   const layoutOriginal = {
-    title: { text: 'Figure 6: Cost of generating electricity against how fully the plant runs', font: { size: 12, color: '#333' } },
-    margin: { t: 40, r: 20, b: 120, l: 65 },
-    xaxis: { title: 'How fully the plant runs (%)', fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot' },
-    yaxis: { title: 'Cost of generating electricity (pence per kilowatt-hour)', rangemode: 'tozero', fixedrange: true },
-    legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
+    autosize: true,
+    title: { text: wrapChartTitle('Figure 6: Cost of generating electricity against how fully the plant runs'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
+    margin: { t: isNarrowChart() ? 52 : 40, r: 16, b: isNarrowChart() ? 150 : 120, l: 56 },
+    xaxis: { title: wrapChartTitle('How fully the plant runs (%)'), fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot', automargin: true },
+    yaxis: { title: wrapChartTitle('Cost of generating electricity (pence per kilowatt-hour)'), rangemode: 'tozero', fixedrange: true, automargin: true },
+    legend: legendBelow(),
     shapes: shapesOriginal, hovermode: 'x unified', dragmode: false
   };
   if (v.y_max > 0) layoutOriginal.yaxis.range = [0, v.y_max];
-  Plotly.react('chart', tracesOriginal, layoutOriginal, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
+  Plotly.react('chart', tracesOriginal, layoutOriginal, PLOTLY_CONFIG);
 
   const f = n => (n / 10).toFixed(2) + 'p';
   el('summary').innerHTML =
@@ -1767,10 +1865,23 @@ function resizeVisibleCharts() {
   if (!window.Plotly) return;
   ['sys_cost_chart', 'sys_energy_chart', 'sys_tornado_chart', 'wind-hist-chart', 'demand-hist-chart', 'chart'].forEach(function(id) {
     var node = el(id);
-    if (node && node.offsetParent !== null) {
-      try { Plotly.Plots.resize(node); } catch (e) {}
+    if (node && node.offsetParent !== null && node.clientWidth > 0) {
+      try {
+        Plotly.relayout(node, { autosize: true, width: node.clientWidth });
+        Plotly.Plots.resize(node);
+      } catch (e) {}
     }
   });
+}
+
+var resizeDrawTimer = null;
+function onWindowResize() {
+  if (resizeDrawTimer) clearTimeout(resizeDrawTimer);
+  resizeDrawTimer = setTimeout(function() {
+    resizeDrawTimer = null;
+    try { draw(); } catch (e) {}
+    resizeVisibleCharts();
+  }, 120);
 }
 
 function showTab(name, updateHash) {
@@ -1998,7 +2109,7 @@ fetchDataset().then(async () => {
   }
   draw();
 });
-window.addEventListener('resize', resizeVisibleCharts);
+window.addEventListener('resize', onWindowResize);
 </script>
 </body>
 </html>

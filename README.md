@@ -1,6 +1,6 @@
 # Wind vs Gas: Power Generation System Analysis & Levelised Cost
 
-**Current version: 1.8 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
+**Current version: 1.8.1 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
 
 This interactive, self-contained dashboard compares the generation costs of electricity in the United Kingdom under different wind and gas scenarios. Gas backup is split between a combined-cycle gas turbine and an open-cycle gas turbine. It provides a single-point levelised cost of electricity comparison as well as system-wide annual simulations. The system-wide models simulate the integration of variable wind generation and electricity demand across a full year, using both a simple yearly pattern and a random simulation. The random simulation is sometimes called a Monte Carlo simulation: the page repeats the year many times, with different weather or cost assumptions, and then reports the middle result and the worst result. The default is 1000 simulated years.
 
@@ -714,6 +714,10 @@ If you would like to improve the model or change its assumptions:
 ---
 
 ## Version History (Changelog)
+
+### Version 1.8.1 (2 Jan 2027)
+- Made every Plotly chart fit the page width on phones: responsive sizing, autosize, 100% container width, and relayout on resize and tab switch.
+- Stacked legends below the plots, wrapped long titles onto two lines on narrow screens, and wrapped tornado labels so Figure 1 and Figure 3 are no longer clipped at 390 px.
 
 ### Version 1.8 (2 Jan 2027)
 - Added an open-cycle gas turbine peaker, a combined-cycle start cost, and a histogram cycling adder, with sourced defaults where a public figure exists and placeholders labelled where it does not.
