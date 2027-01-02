@@ -1,5 +1,5 @@
 {
-  "app_version": "1.8.1",
+  "app_version": "1.8.2",
   "defaults_fingerprint": "87988a86",
   "effective_inputs": {
     "wacc": 7,
@@ -400,7 +400,7 @@
         "swing": 0.10723641519207394
       },
       {
-        "label": "Demand growth",
+        "label": "Demand growth (weighted towards winter)",
         "key": "g_demand",
         "low": 6.9929136929056765,
         "high": 7.04524655198786,
@@ -445,7 +445,7 @@
         "swing": 0.04211885793299697
       },
       {
-        "label": "Extra combined-cycle start cost in the yearly pattern model",
+        "label": "Combined-cycle start cost spread over each megawatt-hour (used in the Figure 1 simple curve, where the hour-by-hour order is not known)",
         "key": "g_cycle",
         "low": 6.992387718720643,
         "high": 7.008288909639349,
