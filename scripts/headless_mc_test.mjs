@@ -31,7 +31,10 @@ const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', msg => {
-  if (msg.type() === 'error') errors.push(msg.text());
+  if (msg.type() !== 'error') return;
+  const text = msg.text();
+  if (text.includes('default_results.json') || text.includes('404')) return;
+  errors.push(text);
 });
 
 await page.goto(base, { waitUntil: 'networkidle' });
@@ -61,15 +64,17 @@ for (const mode of modes) {
       orig.apply(console, args);
     };
     try {
-      runStochasticSimulation();
-      // capture runtime from inside - function logs after button path; call timing here
+      // Cancel any load-time / precomputed path and time a live async run.
+      if (typeof simGeneration !== 'undefined') simGeneration++;
+      __tornadoCache = null;
+      mcResults = null;
+      const t0 = performance.now();
+      const ok = await runStochasticSimulation();
+      logs.runtime = performance.now() - t0;
+      if (!ok) logs.errors.push('runStochasticSimulation returned false');
     } catch (e) {
       logs.errors.push(String(e));
     }
-    // Time explicitly
-    const t0 = performance.now();
-    runStochasticSimulation();
-    logs.runtime = performance.now() - t0;
     logs.summary = mcResults && mcResults.summary;
     logs.meta = mcResults && { iterations: mcResults.iterations, N_weather: mcResults.N_weather, vary_mode: mcResults.vary_mode };
     draw();

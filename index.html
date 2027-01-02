@@ -19,9 +19,49 @@
   .note { font-size: .8rem; color: #666; margin-top: 8px; line-height: 1.4; }
   button { margin: 4px 4px 0 0; padding: 10px 12px; font-size: .95rem; cursor: pointer; min-height: 44px; }
   code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
-  .tabs { display: -webkit-flex; display: flex; margin: 12px 0; }
-  .tabs button { -webkit-flex: 1; flex: 1; margin: 0 4px 0 0; border: 1px solid #cbd5e0; background: #fff; border-radius: 8px; font-weight: 600; }
+  .menubar {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(250, 250, 250, 0.97);
+    border-bottom: 1px solid #d0d7de;
+    margin: 0 -10px 12px;
+    padding: 8px 10px;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .menubar-actions { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .menubar-actions button {
+    margin: 0;
+    -webkit-flex: 1 1 auto;
+    flex: 1 1 auto;
+    min-width: 140px;
+    font-weight: 700;
+    border: none;
+    border-radius: 8px;
+    background: #2b6cb0;
+    color: #fff;
+  }
+  .menubar-actions button.secondary { background: #4a5568; }
+  .menubar-actions button:disabled { opacity: 0.7; cursor: wait; }
+  .tabs { display: -webkit-flex; display: flex; margin: 0; gap: 4px; }
+  .tabs button { -webkit-flex: 1; flex: 1; margin: 0; border: 1px solid #cbd5e0; background: #fff; border-radius: 8px; font-weight: 600; }
   .tabs button[aria-selected="true"] { background: #2b6cb0; color: #fff; border-color: #2b6cb0; }
+  .results-mismatch {
+    display: none;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #fff5f5;
+    border: 1px solid #fc8181;
+    color: #9b2c2c;
+    font-size: .85rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .results-mismatch.show { display: block; }
+  #sim_status { margin-top: 6px; }
   .tab-panel[hidden] { display: none; }
   .settings-grid { display: block; }
   .chart-box { width: 100%; }
@@ -62,12 +102,19 @@
 <h1>Wind and gas: what a year of electricity could cost</h1>
 <p class="version" id="app_version_label"></p>
 <p class="sub">See how wind and gas could meet a year of electricity demand, and what that could cost. You can also compare the <button type="button" class="hint-term" data-help="lcoe">levelised cost of electricity</button> from one wind farm and one gas plant. Copy link saves every choice in the web address.</p>
-<button onclick="window.open('https://github.com/pjwinstone/wind-vs-gas#readme', '_blank')" style="font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px; padding: 10px 12px; margin-bottom: 8px;">How it works</button>
 
-<div class="tabs" role="tablist">
-  <button type="button" id="tab_btn_main" role="tab" aria-selected="true" aria-controls="tab_main">The year</button>
-  <button type="button" id="tab_btn_distributions" role="tab" aria-selected="false" aria-controls="tab_distributions">Wind and demand</button>
-  <button type="button" id="tab_btn_lcoe" role="tab" aria-selected="false" aria-controls="tab_lcoe">Cost of one plant</button>
+<div class="menubar" id="menubar">
+  <div class="menubar-actions">
+    <button type="button" id="how_it_works_btn" class="secondary">How it works</button>
+    <button type="button" id="run_mc_btn">Run simulation</button>
+  </div>
+  <div class="tabs" role="tablist">
+    <button type="button" id="tab_btn_main" role="tab" aria-selected="true" aria-controls="tab_main">The year</button>
+    <button type="button" id="tab_btn_distributions" role="tab" aria-selected="false" aria-controls="tab_distributions">Wind and demand</button>
+    <button type="button" id="tab_btn_lcoe" role="tab" aria-selected="false" aria-controls="tab_lcoe">Cost of one plant</button>
+  </div>
+  <div id="results_mismatch" class="results-mismatch" role="status" aria-live="polite"></div>
+  <div id="sim_status" class="note" style="display: none; font-weight: 600; color: #2b6cb0;" aria-live="polite"></div>
 </div>
 <input type="hidden" id="tab" value="main">
 
@@ -120,7 +167,6 @@
         </select>
       </label>
     </div>
-    <button id="run_mc_btn" type="button" style="margin-top: 8px; width: 100%; font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px;">Run simulated years</button>
     <button id="copy">Copy link with these assumptions</button>
     <button id="reset">Reset to defaults</button>
   </fieldset>
@@ -312,6 +358,78 @@ const commonHistLayout = {
 // Global variables for historical data and Monte Carlo results
 var dbData = null;
 var mcResults = null;
+var __tornadoCache = null;
+var resultsBasis = null; // inputs snapshot used for currently displayed simulation/tornado
+
+function snapshotVals() {
+  return Object.assign({}, vals());
+}
+
+function updateResultsMatchFlag() {
+  var flag = el('results_mismatch');
+  if (!flag) return;
+  var match = !!(mcResults && resultsBasis && inputsMatchSnapshot(vals(), resultsBasis));
+  if (match) {
+    flag.className = 'results-mismatch';
+    flag.textContent = '';
+  } else {
+    flag.className = 'results-mismatch show';
+    flag.textContent = 'Displayed results do not match the values set. Press Run simulation to update.';
+  }
+}
+
+function fnv1aHex(str) {
+  var h = 2166136261;
+  for (var i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+function defaultsFingerprint() {
+  var keys = Object.keys(DEFAULTS).sort();
+  var parts = [];
+  for (var i = 0; i < keys.length; i++) {
+    parts.push(keys[i] + '=' + DEFAULTS[keys[i]]);
+  }
+  return fnv1aHex(parts.join('&'));
+}
+
+function inputsMatchSnapshot(current, snapshot) {
+  if (!current || !snapshot) return false;
+  var skip = { tab: 1 };
+  for (var key in snapshot) {
+    if (!Object.prototype.hasOwnProperty.call(snapshot, key) || skip[key]) continue;
+    var a = current[key];
+    var b = snapshot[key];
+    if (typeof a === 'number' && typeof b === 'number') {
+      if (!isFinite(a) || !isFinite(b) || Math.abs(a - b) > 1e-6) return false;
+    } else if (String(a) !== String(b)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function tryApplyPrecomputedDefaults() {
+  try {
+    var res = await fetch('data/default_results.json');
+    if (!res.ok) return false;
+    var data = await res.json();
+    if (!data || data.app_version !== APP_VERSION) return false;
+    if (data.defaults_fingerprint !== defaultsFingerprint()) return false;
+    if (!data.mcResults || !data.tornado) return false;
+    if (!inputsMatchSnapshot(vals(), data.effective_inputs)) return false;
+    mcResults = data.mcResults;
+    __tornadoCache = data.tornado;
+    resultsBasis = Object.assign({}, data.effective_inputs);
+    return true;
+  } catch (e) {
+    console.warn('Precomputed default results unavailable.', e);
+    return false;
+  }
+}
 
 function createHistogramSlidersTable() {
   const tbody = el('hist-table-body');
@@ -919,37 +1037,46 @@ function getSelectedYearHourly(v) {
 }
 
 function runTornado(v) {
-  const hourly = getSelectedYearHourly(v);
   const chartEl = el('sys_tornado_chart');
-  if (!hourly) {
-    if (chartEl) chartEl.style.display = 'none';
-    return null;
-  }
-  const shape = buildHourlyDemandShape(hourly.cf.length);
-  const base = centralAssumptions(v);
-  const baseDisp = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, base, shape);
-  const baseCost = systemCostFromDispatch(baseDisp, v.sys_wind_cap, baseDisp.gasCap, base, v.g_ef);
+  let baseCost, rows, year;
 
-  const rows = [];
-  RANGE_PARAMS.forEach(p => {
-    const aMin = Object.assign({}, base);
-    const aMax = Object.assign({}, base);
-    aMin[p.key] = v[p.key + '_min'];
-    aMax[p.key] = v[p.key + '_max'];
-    const dMin = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMin, shape);
-    const dMax = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMax, shape);
-    const cMin = systemCostFromDispatch(dMin, v.sys_wind_cap, dMin.gasCap, aMin, v.g_ef);
-    const cMax = systemCostFromDispatch(dMax, v.sys_wind_cap, dMax.gasCap, aMax, v.g_ef);
-    rows.push({
-      label: p.label,
-      key: p.key,
-      low: Math.min(cMin, cMax),
-      high: Math.max(cMin, cMax),
-      cMin, cMax,
-      swing: Math.abs(cMax - cMin)
+  if (__tornadoCache && __tornadoCache.rows) {
+    baseCost = __tornadoCache.baseCost;
+    rows = __tornadoCache.rows;
+    year = __tornadoCache.year;
+  } else {
+    const hourly = getSelectedYearHourly(v);
+    if (!hourly) {
+      if (chartEl) chartEl.style.display = 'none';
+      return null;
+    }
+    const shape = buildHourlyDemandShape(hourly.cf.length);
+    const base = centralAssumptions(v);
+    const baseDisp = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, base, shape);
+    baseCost = systemCostFromDispatch(baseDisp, v.sys_wind_cap, baseDisp.gasCap, base, v.g_ef);
+
+    rows = [];
+    RANGE_PARAMS.forEach(p => {
+      const aMin = Object.assign({}, base);
+      const aMax = Object.assign({}, base);
+      aMin[p.key] = v[p.key + '_min'];
+      aMax[p.key] = v[p.key + '_max'];
+      const dMin = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMin, shape);
+      const dMax = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMax, shape);
+      const cMin = systemCostFromDispatch(dMin, v.sys_wind_cap, dMin.gasCap, aMin, v.g_ef);
+      const cMax = systemCostFromDispatch(dMax, v.sys_wind_cap, dMax.gasCap, aMax, v.g_ef);
+      rows.push({
+        label: p.label,
+        key: p.key,
+        low: Math.min(cMin, cMax),
+        high: Math.max(cMin, cMax),
+        cMin, cMax,
+        swing: Math.abs(cMax - cMin)
+      });
     });
-  });
-  rows.sort((a, b) => b.swing - a.swing);
+    rows.sort((a, b) => b.swing - a.swing);
+    year = hourly.year;
+  }
 
   if (chartEl) {
     chartEl.style.display = 'block';
@@ -975,7 +1102,7 @@ function runTornado(v) {
       hoverinfo: 'skip',
       showlegend: false
     }], {
-      title: { text: `How much each assumption moves the yearly cost, at ${v.sys_wind_cap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour.`, font: { size: 12, color: '#333' } },
+      title: { text: `Figure 3: How much each assumption moves the yearly cost, at ${v.sys_wind_cap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour.`, font: { size: 12, color: '#333' } },
       margin: { t: 40, r: 20, b: 40, l: 120 },
       xaxis: { title: 'Change in yearly cost (pence per kilowatt-hour)', fixedrange: true, zeroline: true },
       yaxis: { fixedrange: true, automargin: true },
@@ -984,10 +1111,64 @@ function runTornado(v) {
       dragmode: false
     }, { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: false, displayModeBar: false });
   }
-  return { baseCost, rows, year: hourly.year };
+  return { baseCost, rows, year };
 }
 
-function runStochasticSimulation() {
+var simGeneration = 0;
+
+function yieldToUI() {
+  return new Promise(function(resolve) { setTimeout(resolve, 0); });
+}
+
+function setSimStatus(text) {
+  var box = el('sim_status');
+  if (!box) return;
+  if (text) {
+    box.style.display = 'block';
+    box.textContent = text;
+  } else {
+    box.style.display = 'none';
+    box.textContent = '';
+  }
+}
+
+async function startSimulation() {
+  var myGen = ++simGeneration;
+  __tornadoCache = null;
+  setSimStatus('Running simulation… 0%');
+  var btn = el('run_mc_btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Running…';
+  }
+  var t0 = performance.now();
+  var ok = false;
+  try {
+    ok = await runStochasticSimulation(myGen);
+  } catch (e) {
+    if (myGen === simGeneration) console.warn(e);
+  }
+  if (myGen !== simGeneration) return;
+  if (ok) {
+    resultsBasis = snapshotVals();
+    console.log('MC_RUNTIME_MS', (performance.now() - t0).toFixed(1));
+    if (mcResults && mcResults.summary) {
+      console.log('MC_SUMMARY', JSON.stringify(mcResults.summary));
+      console.log('MC_META', JSON.stringify({ iterations: mcResults.iterations, N_weather: mcResults.N_weather, vary_mode: mcResults.vary_mode }));
+    }
+    draw();
+  } else {
+    updateResultsMatchFlag();
+  }
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = 'Run simulation';
+  }
+  setSimStatus('');
+}
+
+async function runStochasticSimulation(myGen) {
+  if (myGen == null) myGen = ++simGeneration;
   const v = vals();
   v.iterations = Math.max(100, Math.min(5000, Math.round(v.iterations) || 1000));
   if (el('iterations')) el('iterations').value = v.iterations;
@@ -1000,8 +1181,14 @@ function runStochasticSimulation() {
 
   const syntheticYears = [];
   for (let i = 0; i < N_weather; i++) {
+    if (myGen !== simGeneration) return false;
     syntheticYears.push(makeSyntheticYear(rand, yearPools, v.sys_avg_demand));
+    if ((i + 1) % 10 === 0) {
+      setSimStatus('Running simulation… preparing weather ' + (i + 1) + '/' + N_weather);
+      await yieldToUI();
+    }
   }
+  if (myGen !== simGeneration) return false;
   const shape = buildHourlyDemandShape(8736);
 
   const x_points = [];
@@ -1009,27 +1196,33 @@ function runStochasticSimulation() {
   for (let W = 0; W <= v.sys_max_wind; W += mc_step) x_points.push(W);
   if (x_points[x_points.length - 1] !== v.sys_max_wind) x_points.push(v.sys_max_wind);
 
-  // Precompute dispatch for central uplift/growth (used when those are fixed, and as cache key base)
   const central = centralAssumptions(v);
-  const weather_cache = syntheticYears.map(yearObj => {
+  const weather_cache = [];
+  for (let yi = 0; yi < syntheticYears.length; yi++) {
+    if (myGen !== simGeneration) return false;
+    const yearObj = syntheticYears[yi];
     const byW = {};
     const allW = x_points.slice();
-    if (!allW.includes(v.sys_wind_cap)) allW.push(v.sys_wind_cap);
-    allW.forEach(W => {
+    if (allW.indexOf(v.sys_wind_cap) < 0) allW.push(v.sys_wind_cap);
+    for (let wi = 0; wi < allW.length; wi++) {
+      const W = allW[wi];
       byW[W] = dispatchHourlyForScenario(yearObj.cf, yearObj.dem, W, v, central, shape);
-    });
-    return byW;
-  });
+    }
+    weather_cache.push(byW);
+    setSimStatus('Running simulation… caching weather ' + (yi + 1) + '/' + syntheticYears.length);
+    await yieldToUI();
+  }
+  if (myGen !== simGeneration) return false;
 
   const iterations_data = [];
   for (let iter = 0; iter < v.iterations; iter++) {
     const w_idx = varyWeather ? Math.floor(rand() * N_weather) : 0;
     const a = varyAssumptions ? drawAssumptions(rand, v) : Object.assign({}, central);
-    iterations_data.push({ w_idx, a });
+    iterations_data.push({ w_idx: w_idx, a: a });
   }
 
   const W_costs = {};
-  x_points.forEach(W => { W_costs[W] = new Float64Array(v.iterations); });
+  x_points.forEach(function(W) { W_costs[W] = new Float64Array(v.iterations); });
 
   const cur_costs = new Float64Array(v.iterations);
   const cur_gas = new Float64Array(v.iterations);
@@ -1042,28 +1235,29 @@ function runStochasticSimulation() {
   const cur_ocgt_cap = new Float64Array(v.iterations);
   const cur_implied_voll = new Float64Array(v.iterations);
 
+  const CHUNK = 8;
   for (let iter = 0; iter < v.iterations; iter++) {
-    const { w_idx, a } = iterations_data[iter];
+    if (myGen !== simGeneration) return false;
+    const w_idx = iterations_data[iter].w_idx;
+    const a = iterations_data[iter].a;
     const yearObj = syntheticYears[w_idx];
     const upliftSame = a.w_cf_uplift === central.w_cf_uplift;
     const growthSame = a.g_demand === central.g_demand;
     const demandSame = a.sys_avg_demand === central.sys_avg_demand;
     const canReuse = upliftSame && growthSame && demandSame && !varyAssumptions;
 
-    x_points.forEach(W => {
+    for (let xi = 0; xi < x_points.length; xi++) {
+      const W = x_points[xi];
       const disp = canReuse
         ? weather_cache[w_idx][W]
         : dispatchHourlyForScenario(yearObj.cf, yearObj.dem, W, v, a, shape);
       W_costs[W][iter] = systemCostFromDispatch(disp, W, disp.gasCap, a, v.g_ef);
-    });
+    }
 
-    const dispCur = canReuse
-      ? (weather_cache[w_idx][v.sys_wind_cap] || dispatchHourlyForScenario(yearObj.cf, yearObj.dem, v.sys_wind_cap, v, a, shape))
-      : dispatchHourlyForScenario(yearObj.cf, yearObj.dem, v.sys_wind_cap, v, a, shape);
-
-    // Ensure current W is cached when reusable
-    if (canReuse && !weather_cache[w_idx][v.sys_wind_cap]) {
-      weather_cache[w_idx][v.sys_wind_cap] = dispCur;
+    let dispCur = canReuse ? weather_cache[w_idx][v.sys_wind_cap] : null;
+    if (!dispCur) {
+      dispCur = dispatchHourlyForScenario(yearObj.cf, yearObj.dem, v.sys_wind_cap, v, a, shape);
+      if (canReuse) weather_cache[w_idx][v.sys_wind_cap] = dispCur;
     }
 
     const gasCap = dispCur.gasCap;
@@ -1077,11 +1271,19 @@ function runStochasticSimulation() {
     cur_ccgt_cap[iter] = dispCur.ccgtCap || 0;
     cur_ocgt_cap[iter] = dispCur.ocgtCap || 0;
     cur_implied_voll[iter] = impliedVollGBP(a, v.reliability_hours);
+
+    if ((iter + 1) % CHUNK === 0) {
+      var pct = Math.min(99, Math.round(100 * (iter + 1) / v.iterations));
+      setSimStatus('Running simulation… ' + pct + '%');
+      await yieldToUI();
+    }
   }
+  if (myGen !== simGeneration) return false;
+  setSimStatus('Running simulation… finishing');
 
   const med_line = [], p10_line = [], p90_line = [], p99_line = [], max_line = [];
-  x_points.forEach(W => {
-    const sorted = Array.from(W_costs[W]).sort((a, b) => a - b);
+  x_points.forEach(function(W) {
+    const sorted = Array.from(W_costs[W]).sort(function(a, b) { return a - b; });
     p10_line.push(getPercentile(sorted, 0.10));
     med_line.push(getPercentile(sorted, 0.50));
     p90_line.push(getPercentile(sorted, 0.90));
@@ -1089,23 +1291,25 @@ function runStochasticSimulation() {
     max_line.push(getPercentile(sorted, 1.0));
   });
 
-  const sortedCosts = Array.from(cur_costs).sort((a, b) => a - b);
-  const sortedGas = Array.from(cur_gas).sort((a, b) => a - b);
-  const sortedCurt = Array.from(cur_curt).sort((a, b) => a - b);
-  const sortedPeak = Array.from(cur_peak).sort((a, b) => a - b);
-  const sortedUnMwh = Array.from(cur_unserved_mwh).sort((a, b) => a - b);
-  const sortedUnHrs = Array.from(cur_unserved_hrs).sort((a, b) => a - b);
-  const sortedGasCap = Array.from(cur_gas_cap).sort((a, b) => a - b);
-  const sortedCcgtCap = Array.from(cur_ccgt_cap).sort((a, b) => a - b);
-  const sortedOcgtCap = Array.from(cur_ocgt_cap).sort((a, b) => a - b);
-  const sortedImpliedVoll = Array.from(cur_implied_voll).sort((a, b) => a - b);
+  const sortedCosts = Array.from(cur_costs).sort(function(a, b) { return a - b; });
+  const sortedGas = Array.from(cur_gas).sort(function(a, b) { return a - b; });
+  const sortedCurt = Array.from(cur_curt).sort(function(a, b) { return a - b; });
+  const sortedPeak = Array.from(cur_peak).sort(function(a, b) { return a - b; });
+  const sortedUnMwh = Array.from(cur_unserved_mwh).sort(function(a, b) { return a - b; });
+  const sortedUnHrs = Array.from(cur_unserved_hrs).sort(function(a, b) { return a - b; });
+  const sortedGasCap = Array.from(cur_gas_cap).sort(function(a, b) { return a - b; });
+  const sortedCcgtCap = Array.from(cur_ccgt_cap).sort(function(a, b) { return a - b; });
+  const sortedOcgtCap = Array.from(cur_ocgt_cap).sort(function(a, b) { return a - b; });
+  const sortedImpliedVoll = Array.from(cur_implied_voll).sort(function(a, b) { return a - b; });
+
+  if (myGen !== simGeneration) return false;
 
   mcResults = {
-    N_weather,
+    N_weather: N_weather,
     iterations: v.iterations,
     vary_mode: v.vary_mode,
-    x_points,
-    med_line, p10_line, p90_line, p99_line, max_line,
+    x_points: x_points,
+    med_line: med_line, p10_line: p10_line, p90_line: p90_line, p99_line: p99_line, max_line: max_line,
     summary: {
       p10: getPercentile(sortedCosts, 0.10),
       median: getPercentile(sortedCosts, 0.50),
@@ -1131,6 +1335,7 @@ function runStochasticSimulation() {
       implied_voll_max: sortedImpliedVoll[sortedImpliedVoll.length - 1]
     }
   };
+  return true;
 }
 
 function draw() {
@@ -1172,7 +1377,7 @@ function draw() {
     hovertemplate: '%{x:.2f}% of rated output: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: 'How often wind runs at each share of full output', font: { size: 11 } },
+    title: { text: 'Figure 4: How often wind runs at each share of full output', font: { size: 11 } },
     xaxis: { ...commonHistLayout.xaxis, title: 'Share of rated wind output (%)' }
   }, { responsive: true, displaylogo: false, displayModeBar: false });
 
@@ -1184,7 +1389,7 @@ function draw() {
     hovertemplate: '%{x:.2f}% of average demand: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: 'How often demand sits at each level', font: { size: 11 } },
+    title: { text: 'Figure 5: How often demand sits at each level', font: { size: 11 } },
     xaxis: { ...commonHistLayout.xaxis, title: '% of Average Demand' }
   }, { responsive: true, displaylogo: false, displayModeBar: false });
 
@@ -1256,7 +1461,7 @@ function draw() {
   ];
 
   const layoutA = {
-    title: { text: 'Where the year’s electricity comes from', font: { size: 12, color: '#333' } },
+    title: { text: 'Figure 2: Where the year’s electricity comes from', font: { size: 12, color: '#333' } },
     margin: { t: 40, r: 20, b: 120, l: 50 },
     barmode: 'stack',
     yaxis: { title: 'Electricity in a year (terawatt-hours)', rangemode: 'tozero', fixedrange: true },
@@ -1368,7 +1573,7 @@ function draw() {
   }
 
   const layoutB = {
-    title: { text: 'Yearly cost as more wind is built', font: { size: 12, color: '#333' } },
+    title: { text: 'Figure 1: Cost of electricity against installed wind capacity', font: { size: 12, color: '#333' } },
     margin: { t: 40, r: 50, b: 120, l: 50 },
     xaxis: { title: 'Installed wind capacity (gigawatts)', fixedrange: true },
     yaxis: { title: 'Yearly cost (pence per kilowatt-hour)', rangemode: 'tozero', fixedrange: true },
@@ -1493,7 +1698,8 @@ function draw() {
   ];
   const shapesOriginal = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
   const layoutOriginal = {
-    margin: { t: 30, r: 20, b: 120, l: 65 },
+    title: { text: 'Figure 6: Cost of generating electricity against how fully the plant runs', font: { size: 12, color: '#333' } },
+    margin: { t: 40, r: 20, b: 120, l: 65 },
     xaxis: { title: 'How fully the plant runs (%)', fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot' },
     yaxis: { title: 'Cost of generating electricity (pence per kilowatt-hour)', rangemode: 'tozero', fixedrange: true },
     legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
@@ -1509,6 +1715,7 @@ function draw() {
     (cross !== null ? `The two costs are equal at about <b>${cross.toFixed(1)}%</b> of full running time.` : `The two costs do not meet in the range shown.`);
 
   history.replaceState(null, '', '#' + hashStateParams().toString());
+  updateResultsMatchFlag();
 }
 
 function applyYearData(year) {
@@ -1598,7 +1805,6 @@ function showTab(name, updateHash) {
 });
 
 el('selected_year').addEventListener('change', function(e) {
-  mcResults = null;
   syncYearMirrors();
   applyYearData(e.target.value);
   draw();
@@ -1607,31 +1813,17 @@ el('selected_year').addEventListener('change', function(e) {
 if (el('selected_year_distributions')) {
   el('selected_year_distributions').addEventListener('change', function(e) {
     el('selected_year').value = e.target.value;
-    mcResults = null;
     applyYearData(e.target.value);
     draw();
   });
 }
 
-el('run_mc_btn').addEventListener('click', () => {
-  const btn = el('run_mc_btn');
-  btn.disabled = true;
-  const n = Math.max(100, Math.min(5000, parseInt(el('iterations').value, 10) || 1000));
-  btn.textContent = `Simulating ${n} years...`;
-  
-  setTimeout(() => {
-    const t0 = performance.now();
-    runStochasticSimulation();
-    const ms = performance.now() - t0;
-    console.log('MC_RUNTIME_MS', ms.toFixed(1));
-    if (mcResults && mcResults.summary) {
-      console.log('MC_SUMMARY', JSON.stringify(mcResults.summary));
-      console.log('MC_META', JSON.stringify({ iterations: mcResults.iterations, N_weather: mcResults.N_weather, vary_mode: mcResults.vary_mode }));
-    }
-    btn.disabled = false;
-    btn.textContent = 'Run simulated years';
-    draw();
-  }, 50);
+el('how_it_works_btn').addEventListener('click', function() {
+  window.open('https://github.com/pjwinstone/wind-vs-gas#readme', '_blank');
+});
+
+el('run_mc_btn').addEventListener('click', function() {
+  startSimulation();
 });
 
 for (let i = 0; i < 12; i++) {
@@ -1657,48 +1849,29 @@ async function fetchDataset() {
 
 load();
 
-const inputs_that_invalidate_mc = [
-  'selected_year', 'random_seed', 'sys_avg_demand', 'sys_avg_demand_min', 'sys_avg_demand_max', 'sys_max_wind', 'sys_gas_cap', 'sys_wind_cap',
-  'auto_gas', 'reliability_hours',
-  'iterations', 'vary_mode',
-  'wacc_min', 'wacc_max', 'voll_min', 'voll_max',
-  'w_capex_min', 'w_capex_max', 'w_life_min', 'w_life_max',
-  'w_fom_min', 'w_fom_max', 'w_vom_min', 'w_vom_max',
-  'w_cf_uplift', 'w_cf_uplift_min', 'w_cf_uplift_max',
-  'g_capex_min', 'g_capex_max', 'g_life_min', 'g_life_max',
-  'g_fom_min', 'g_fom_max', 'g_vom_min', 'g_vom_max',
-  'g_eff_min', 'g_eff_max', 'g_price_min', 'g_price_max',
-  'g_carbon_min', 'g_carbon_max',
-  'g_demand', 'g_demand_min', 'g_demand_max',
-  'g_start_min', 'g_start_max', 'g_cycle_min', 'g_cycle_max',
-  'o_capex_min', 'o_capex_max', 'o_life_min', 'o_life_max',
-  'o_fom_min', 'o_fom_max', 'o_vom_min', 'o_vom_max',
-  'o_eff_min', 'o_eff_max',
-  'wacc', 'voll', 'w_capex', 'w_life', 'w_fom', 'w_vom',
-  'g_capex', 'g_life', 'g_fom', 'g_vom', 'g_eff', 'g_price', 'g_carbon', 'g_ef',
-  'g_start', 'g_cycle', 'o_capex', 'o_life', 'o_fom', 'o_vom', 'o_eff'
-];
-for (let i = 0; i < 12; i++) {
-  inputs_that_invalidate_mc.push(`w_bin_${i}`);
-  inputs_that_invalidate_mc.push(`d_bin_${i}`);
-}
-
 ids.forEach(id => {
   const element = el(id);
   if (element) {
-    element.addEventListener('input', () => {
-      if (inputs_that_invalidate_mc.includes(id)) mcResults = null;
-      draw();
-    });
-    element.addEventListener('change', () => {
-      if (inputs_that_invalidate_mc.includes(id)) mcResults = null;
-      draw();
-    });
+    element.addEventListener('input', () => { draw(); });
+    element.addEventListener('change', () => { draw(); });
   }
 });
 
 el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
-el('reset').onclick = () => { location.hash = ''; load(); mcResults = null; applyYearData('2022'); syncYearMirrors(); draw(); showTab('main', true); };
+el('reset').onclick = async () => {
+  location.hash = '';
+  load();
+  applyYearData('2022');
+  syncYearMirrors();
+  showTab('main', true);
+  const used = await tryApplyPrecomputedDefaults();
+  if (!used) {
+    mcResults = null;
+    __tornadoCache = null;
+    resultsBasis = null;
+  }
+  draw();
+};
 
 const HELP = {
   sys_avg_demand: 'Average electricity demand is the typical power the country uses across the year. It matters because higher demand means more gas, and a greater chance that supply falls short. Choosing a real year sets this to that year’s average. The usual range is about 26 to 31 gigawatts.',
@@ -1813,9 +1986,17 @@ window.addEventListener('resize', closeInfoBubble);
 window.addEventListener('scroll', closeInfoBubble, true);
 decorateParamRows();
 
-fetchDataset().then(() => {
-  draw();
+fetchDataset().then(async () => {
   showTab(el('tab') ? el('tab').value : 'main', false);
+  const used = await tryApplyPrecomputedDefaults();
+  if (!used) {
+    // Version / fingerprint / input mismatch: keep the page fast — no auto-run.
+    // Deterministic charts still draw; simulation curves appear after Run, or from cache when inputs match defaults.
+    mcResults = null;
+    __tornadoCache = null;
+    resultsBasis = null;
+  }
+  draw();
 });
 window.addEventListener('resize', resizeVisibleCharts);
 </script>

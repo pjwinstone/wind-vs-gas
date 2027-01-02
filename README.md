@@ -112,8 +112,8 @@ The following table details every input element in the dashboard's user interfac
 | **Gas backup capacity** | `sys_gas_cap` | System Parameters | GW | `45` | Fixed installed capacity of the dispatchable backup gas fleet. Ignored (greyed out) when auto-size is on. |
 | **Auto-size gas backup** | `auto_gas` | System Parameters | 0/1 | `1` (on) | When on, each scenario run chooses the smallest gas capacity that meets the reliability standard (hours/yr with residual demand above gas capacity). Encoded in the Copy-link URL. |
 | **Reliability standard** | `reliability_hours` | System Parameters | hours/yr | `3` | Target loss-of-load hours per year used for auto-sizing and for the implied-VoLL calculation (GB Capacity Market standard). |
-| **Installed wind capacity** | `sys_wind_cap` | System Parameters | GW | `30` | Currently installed wind capacity evaluated in the Chart A annual energy breakdown. |
-| **Max wind capacity for chart** | `sys_max_wind` | System Parameters | GW | `100` | The rightmost limit of the wind capacity axis on the system optimization curve (Chart B). |
+| **Installed wind capacity** | `sys_wind_cap` | System Parameters | GW | `30` | Currently installed wind capacity evaluated in Figure 2 (annual energy breakdown). |
+| **Max wind capacity for chart** | `sys_max_wind` | System Parameters | GW | `100` | The rightmost limit of the wind capacity axis on Figure 1 (system cost vs wind). |
 | **Random seed** | `random_seed` | Stochastic Simulation | Integer | `42` | The seed for the deterministic pseudo-random generator, ensuring reproducible random simulation runs. |
 | **Iterations** | `iterations` | Stochastic Simulation | Integer | `1000` | Number of random simulation iterations (allowed range 100–5000). |
 | **Vary** | `vary_mode` | Stochastic Simulation | Enum | `Both` | `Weather only`, `Assumptions only`, or `Both` — which uncertainty sources are sampled. |
@@ -413,28 +413,32 @@ At the current installed wind capacity, using the **selected year's real hourly 
 
 ## 5. Charts & Visualizations Guide
 
-### Wind CF & Demand Distributions
-These small bar charts plot the normalised relative frequencies (y-axis, %) against the bin values (x-axis). The wind chart plots capacity factor midpoints, and the demand chart plots demand as a percentage of the average demand.
+Figures are numbered in page order (Main tab, then Distributions, then Cost of one plant).
 
-### Chart A: Annual Energy Breakdown
-A vertical stacked bar chart that visually audits energy balances:
-- **Left Bar (Demand)**: Represents the total annual energy demanded by the system (in TWh/year).
-- **Right Bar (System Energy)**: Stacked bar showing how demand was satisfied. It stacks **Wind Used**, **combined-cycle backup**, and **open-cycle backup**. **Curtailed Wind** is stacked on top; since curtailed wind was not delivered to meet demand, it exceeds the demand bar.
-
-### Chart B: System Cost vs. Wind Capacity
+### Figure 1: Cost of electricity against installed wind capacity
 Analyzes system economics as wind capacity scales from 0 to `sys_max_wind` GW:
 - **System Cost (solid blue line)**: The levelised system cost (p/kWh, left axis) under the deterministic independent model, which uses the specific selected year's distributions (or manual custom slider settings).
 - **Gas Utilisation (dashed orange line)**: The capacity factor of the gas fleet (%, right axis) under the deterministic selected year's model.
 - **Wind Share (dotted green line)**: The percentage of annual demand met by wind (%, right axis) under the deterministic selected year's model.
 - **Red Dotted Vertical Line**: Highlights the current selected wind capacity (`sys_wind_cap`).
-- **random simulation Overlay**: If the stochastic simulation is run, additional series appear:
-  - **MC Median (solid green line)**: The median system cost across iterations.
+- **Random simulation overlay**: On default inputs these curves load instantly from `data/default_results.json`. They do not recompute when you edit inputs; press **Run simulation** in the sticky menu bar (chunked, with a progress indicator). If the displayed curves no longer match the form values, the menu shows a warning until you run again or restore matching inputs:
+  - **Median (solid green line)**: The median system cost across iterations.
   - **10th to 90th percentile range (shaded area)**: Where system cost falls in 80% of iterations.
   - **99th percentile (dashed line)**: A high-tail percentile that is more stable than the sample maximum.
-  - **MC MAX / Worst Case (solid red line)**: The maximum cost among all iterations — always shown.
-- **Tornado Chart**: Placed below Chart B; no-zoom / touch-to-read like the other Plotly charts.
+  - **Worst case (solid red line)**: The maximum cost among all iterations — always shown.
 
-### Asset-Level LCOE vs. Utilisation Chart
+### Figure 2: Where the year’s electricity comes from
+A vertical stacked bar chart that visually audits energy balances:
+- **Left Bar (Demand)**: Represents the total annual energy demanded by the system (in TWh/year).
+- **Right Bar (System Energy)**: Stacked bar showing how demand was satisfied. It stacks **Wind Used**, **combined-cycle backup**, and **open-cycle backup**. **Curtailed Wind** is stacked on top; since curtailed wind was not delivered to meet demand, it exceeds the demand bar.
+
+### Figure 3: How much each assumption moves the yearly cost
+Tornado chart below Figure 1 on the Main tab; no-zoom / touch-to-read like the other Plotly charts. Default-input tornado bars are included in `data/default_results.json`.
+
+### Figures 4–5: Wind and demand distributions
+These small bar charts (Distributions tab) plot the normalised relative frequencies (y-axis, %) against the bin values (x-axis). Figure 4 is wind capacity-factor midpoints; Figure 5 is demand as a percentage of average demand.
+
+### Figure 6: Cost of generating electricity against how fully the plant runs
 Plots the levelised cost of electricity (p/kWh) against utilization factor (5% to 95%):
 - **Wind Curve (green line)**: Shows wind LCOE. Because wind has zero fuel/carbon costs, its LCOE is purely capital-driven and falls in a hyperbola `1/u` as utilization increases.
 - **Gas Curve (orange line)**: Shows gas LCOE. Even at low utilization, gas is bound by fuel, carbon, and variable O&M costs (with the default carbon price of `£0/t`, the horizontal asymptote is the running marginal cost of £58.84/MWh or 5.88p/kWh).
@@ -545,9 +549,11 @@ This section explains the core design decisions built into the dashboard and the
 3. **Use of Frequency Distributions (Histograms)**:
    Because wind capacity factors and electricity demand vary continuously throughout the year, the system model represents them using 12-bin relative frequency distributions (share of hours in each bin) rather than single annual or monthly averages. Monthly averages hide brief but critical calm spells (dunkelflaute) that are essential for evaluating backup capacity requirements.
 4. **Independence Assumption vs. Chronological Pairing**:
-   The deterministic 144-state model assumes wind output and demand are mathematically independent. While this is a useful simplification for plotting a fast, continuous baseline (the System Cost line on Chart B), the stochastic random simulation is the one to trust because it preserves the actual chronological paired hours from the grid data, maintaining real-world weather and demand correlations.
+   The deterministic 144-state model assumes wind output and demand are mathematically independent. While this is a useful simplification for plotting a fast, continuous baseline (the System Cost line on Figure 1), the stochastic random simulation is the one to trust because it preserves the actual chronological paired hours from the grid data, maintaining real-world weather and demand correlations.
 5. **Precomputed Historical GB Grid Data**:
    Actual GB power grid data from NESO and DUKES for the years 2012–2025 is precomputed and saved directly into the repository (`data/uk_data.json`) by a script rather than fetched live from APIs. This guarantees page speed, makes the application completely robust against remote API downtime, and provides an auditable, unchangeable historical record.
+5a. **Precomputed Default Simulation Results**:
+   Default-input random simulation curves, summary numbers, and the tornado are stored in `data/default_results.json` and drawn instantly on load when the current inputs match those defaults (including a URL hash that only carries defaults). The file records `app_version` and a fingerprint of the `DEFAULTS` object; if either does not match the running page, or the live inputs differ from the stored snapshot, the cache is skipped and the page waits for **Run simulation** rather than computing on every load. Editing an input never auto-runs the simulation: a sticky top menu holds **How it works**, **Run simulation**, and the tab buttons, and shows *Displayed results do not match the values set. Press Run simulation to update.* until a run finishes for the current inputs or the inputs are set back to match. Runs stay chunked and cancellable with a percent progress indicator. Regenerate with `node scripts/precompute_defaults.mjs` so the stored file always comes from `index.html`'s own model code.
 6. **Weekly Block Bootstrapping**:
    The random simulation model builds synthetic years from whole-week (168-hour) blocks (up to 200 weather years, reused across iterations). Sampling whole weeks as unbroken blocks preserves the physical duration of wind calm spells and the chronological daily/weekly correlations between wind speeds and grid demand.
 7. **Weeks Drawn from All Historical Years**:
@@ -557,7 +563,7 @@ This section explains the core design decisions built into the dashboard and the
 9. **Per-Year Demand Normalisation**:
    Each week's hourly demand is normalized relative to its source year's average demand (demand / sourceYearMean) before assembling the blocks. Since GB electricity demand fell by about 20% between 2012 (~35.7 GW average) and 2025 (~28 GW average), mixing raw-GW weeks from different eras would artificially inflate the worst-case peak demand. Testing showed that this fix reduced the worst-case peak residual from ~50 GW to ~44.46 GW (at 30 GW wind and 28.51 GW average).
 10. **Worst-Case Cost Line and Unserved Demand Warnings**:
-    Chart B always plots the sample-maximum (worst-case) cost curve alongside the 10th to 90th percentile range and the 99th percentile, and the summary reports worst-case firm capacity, unserved energy, and warnings. Because "the lights must not go out," the power system must be designed for extreme stress events, not just median conditions.
+    Figure 1 always plots the sample-maximum (worst-case) cost curve alongside the 10th to 90th percentile range and the 99th percentile, and the summary reports worst-case firm capacity, unserved energy, and warnings. Because "the lights must not go out," the power system must be designed for extreme stress events, not just median conditions.
 11. **Fixed, Editable Random Seed**:
     The stochastic simulation uses a fixed, user-editable random seed (defaulting to `42`) driving a deterministic pseudo-random number generator (Mulberry32). This guarantees that simulation results are perfectly reproducible across different devices, allowing users to share and verify exact results.
 12. **Placeholder Cost Defaults**:
@@ -695,9 +701,15 @@ If you would like to improve the model or change its assumptions:
 5. If updating historical data processing:
    - Edit the pipeline script in `scripts/build_data.py`.
    - Run the script with `python3 scripts/build_data.py` to regenerate `data/uk_data.json`.
-6. Test your changes locally by opening `index.html` in any web browser and checking the browser's developer console for errors. Optional headless check: `npx playwright install chromium && node scripts/headless_mc_test.mjs` (requires a one-off Playwright install).
-7. Bump `APP_VERSION` in `index.html` and add a newest-first entry under [Version History (Changelog)](#version-history-changelog) describing what changed.
-8. Commit your changes with descriptive commit messages, push them to your fork, and submit a Pull Request (PR) against the `main` branch.
+6. After changing defaults, the simulation model, or tornado logic, regenerate the instant-load cache:
+   ```bash
+   npx playwright install chromium
+   node scripts/precompute_defaults.mjs
+   ```
+   That writes `data/default_results.json` from the page’s own model so the stored curves cannot drift from `index.html`.
+7. Test your changes locally by opening `index.html` in any web browser and checking the browser's developer console for errors. Optional headless check: `node scripts/headless_mc_test.mjs` (requires Playwright as above).
+8. Bump `APP_VERSION` in `index.html` and add a newest-first entry under [Version History (Changelog)](#version-history-changelog) describing what changed.
+9. Commit your changes with descriptive commit messages, push them to your fork, and submit a Pull Request (PR) against the `main` branch.
 
 ---
 
@@ -710,6 +722,8 @@ If you would like to improve the model or change its assumptions:
 - Added a minimum and maximum for average demand, and drew every ranged assumption from a normal distribution whose minimum and maximum are about plus or minus two standard deviations.
 - Replaced the sidebar and separate uncertainty panel with three tabs and one parameters table. Parameter names and spelled-out terms open a tap explanation on iPad and iPhone.
 - Rewrote the on-page labels, chart legends, summary and explanations in plain English, and re-derived the worked example and random simulation numbers from a headless default run. Corrected the clone URL.
+- Numbered the charts Figure 1–6 in page order and matched those numbers in this README.
+- Precomputed default-input simulation curves, summary numbers, and tornado into `data/default_results.json` for instant load when inputs match defaults, with version/fingerprint checks. Simulation does not auto-run when inputs change: a sticky top menu holds How it works, Run simulation, and the tabs, with a mismatch warning and chunked runs that show progress. Added `scripts/precompute_defaults.mjs` to regenerate the cache from the page model.
 
 ### Version 1.7 (2 Jan 2027)
 - Default **Auto-size gas backup to reliability standard** (3 h/yr LOLE), with a UI switch and editable reliability hours; fixed gas capacity is ignored when the switch is on and remains available when off.
