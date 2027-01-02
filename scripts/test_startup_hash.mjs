@@ -239,6 +239,63 @@ async function newPage(viewport) {
   await page.close();
 }
 
+// 4c) Figure 3 short chart labels do not multi-wrap / overlap at 390 and 1024
+{
+  async function assertShortLabels(width) {
+    const page = await newPage({ width, height: 1400 });
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await waitForReady(page, { expectMismatch: false });
+    const info = await page.evaluate(() => {
+      const gd = document.getElementById('sys_tornado_chart');
+      const cats = (gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.categoryarray) || [];
+      const swing = document.getElementById('sys_swing_chart');
+      const legendNames = (swing && swing.data) ? swing.data.map(t => t.name) : [];
+      const p19 = cats.find(c => /^P19\b/.test(String(c).replace(/<br>/g, ' '))) || '';
+      const maxBreaks = cats.reduce((m, c) => Math.max(m, String(c).split('<br>').length - 1), 0);
+      const longestPlain = cats.reduce((m, c) => Math.max(m, String(c).replace(/<br>/g, ' ').length), 0);
+      return {
+        p19: String(p19),
+        maxBreaks,
+        longestPlain,
+        n: cats.length,
+        height: gd.layout.height,
+        legendP19: legendNames.find(n => /^P19\b/.test(n || '')) || '',
+        hoverHasFullP19: !!(swing && swing.data && swing.data.some(t =>
+          Array.isArray(t.customdata) && t.customdata.some(x => /start cost spread over each megawatt-hour/i.test(String(x || '')))
+        ))
+      };
+    });
+    if (!info.n) throw new Error('No tornado labels at width ' + width);
+    if (info.maxBreaks > 1) {
+      throw new Error('Tornado labels wrap too many lines at ' + width + ': ' + JSON.stringify(info));
+    }
+    if (!/P19 Combined-cycle start cost per MWh|P19 Start\/MWh/.test(info.p19.replace(/<br>/g, ' '))) {
+      throw new Error('Expected short P19 chart label at ' + width + ': ' + info.p19);
+    }
+    if (width >= 600 && info.longestPlain > 42) {
+      throw new Error('Chart labels longer than ~35–40 chars at ' + width + ': ' + JSON.stringify(info));
+    }
+    if (!/P19 Combined-cycle start cost per MWh/.test(info.legendP19)) {
+      throw new Error('Expected short P19 in Figure 4 legend at ' + width + ': ' + info.legendP19);
+    }
+    if (!info.hoverHasFullP19) {
+      throw new Error('Expected Figure 4 hover customdata to keep the full P19 name at ' + width);
+    }
+    await page.evaluate(() => {
+      const el = document.getElementById('sys_tornado_chart');
+      const y = el.getBoundingClientRect().top + window.scrollY - 90;
+      window.scrollTo(0, Math.max(0, y));
+    });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(outDir, 'v193-fig3-short-labels-' + width + '.png'), fullPage: false });
+    await page.close();
+    return info;
+  }
+  const at390 = await assertShortLabels(390);
+  const at1024 = await assertShortLabels(1024);
+  results.push({ case: 'tornado-short-labels', ok: true, at390, at1024 });
+}
+
 // 5) Layout at 390: menubar styles + charts, wind control above Figure 3
 {
   const page = await newPage({ width: 390, height: 1200 });

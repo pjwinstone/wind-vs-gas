@@ -586,32 +586,36 @@ function tornadoXAxisRange(rows, baseCost) {
   return [lo - pad, hi + pad];
 }
 
-var TORNADO_SHORT_LABELS = {
+// Short names for Figure 3 y-axis and Figure 4 legend (full names stay in the table and hover/tap text).
+// Target ~35 characters including the P-number prefix (e.g. "P19 Combined-cycle start cost per MWh").
+var CHART_SHORT_LABELS = {
+  sys_avg_demand: 'Average demand',
+  g_demand: 'Demand growth',
   wacc: 'Cost of capital',
-  voll: 'Lost load value',
-  w_capex: 'Wind capital',
-  w_life: 'Wind life',
+  voll: 'Value of lost load',
+  w_capex: 'Wind capital cost',
+  w_life: 'Wind lifetime',
   w_fom: 'Wind fixed O&M',
-  w_vom: 'Wind var O&M',
-  w_cf_uplift: 'Extra wind',
-  g_capex: 'CCGT capital',
-  g_life: 'CCGT life',
-  g_fom: 'CCGT fixed O&M',
-  g_vom: 'CCGT var O&M',
-  g_eff: 'CCGT efficiency',
+  w_vom: 'Wind variable O&M',
+  w_cf_uplift: 'Extra wind output',
+  g_capex: 'Combined-cycle capital',
+  g_life: 'Combined-cycle lifetime',
+  g_fom: 'Combined-cycle fixed O&M',
+  g_vom: 'Combined-cycle var O&M',
+  g_eff: 'Combined-cycle efficiency',
   g_price: 'Gas price',
   g_carbon: 'Carbon price',
-  g_start: 'CCGT start',
-  g_cycle: 'CCGT start / MWh',
-  o_capex: 'OCGT capital',
-  o_life: 'OCGT life',
-  o_fom: 'OCGT fixed O&M',
-  o_vom: 'OCGT var O&M',
-  o_eff: 'OCGT efficiency',
-  sys_avg_demand: 'Avg demand',
-  g_demand: 'Demand growth'
+  g_ef: 'CO₂ per MWh of gas',
+  g_start: 'Combined-cycle start cost',
+  g_cycle: 'Combined-cycle start cost per MWh',
+  o_capex: 'Open-cycle capital',
+  o_life: 'Open-cycle lifetime',
+  o_fom: 'Open-cycle fixed O&M',
+  o_vom: 'Open-cycle variable O&M',
+  o_eff: 'Open-cycle efficiency'
 };
 
+// Extra-short names for very narrow phones so Figure 3 stays single-line.
 var TORNADO_NARROW_LABELS = {
   wacc: 'WACC',
   voll: 'VoLL',
@@ -627,6 +631,7 @@ var TORNADO_NARROW_LABELS = {
   g_eff: 'CCGT eff.',
   g_price: 'Gas £',
   g_carbon: 'Carbon',
+  g_ef: 'CO₂/MWh',
   g_start: 'CCGT start',
   g_cycle: 'Start/MWh',
   o_capex: 'OCGT £',
@@ -638,13 +643,23 @@ var TORNADO_NARROW_LABELS = {
   g_demand: 'Growth'
 };
 
+function chartShortName(key, fullLabel) {
+  if (key && CHART_SHORT_LABELS[key]) return CHART_SHORT_LABELS[key];
+  return (fullLabel || key || '').replace(/^P\d+\s+/, '');
+}
+
+function chartLegendLabel(key, fullLabel) {
+  return withParamPrefix(key, chartShortName(key, fullLabel));
+}
+
 function wrapTornadoLabel(label) {
   if (!label) return label;
-  var max = chartWidth() < 420 ? 16 : (chartWidth() < 768 ? 24 : 40);
+  // Short chart labels should stay on one line whenever possible; wrap only on very narrow screens.
+  var max = chartWidth() < 420 ? 18 : (chartWidth() < 768 ? 34 : 42);
   if (label.length <= max) return label;
   var parts = [];
   var rest = label;
-  while (rest.length > max) {
+  while (rest.length > max && parts.length < 1) {
     var cut = rest.lastIndexOf(' ', max);
     if (cut < 6) cut = max;
     parts.push(rest.slice(0, cut));
@@ -659,12 +674,8 @@ function tornadoDisplayLabel(row) {
   var base;
   if (chartWidth() < 420 && row.key && TORNADO_NARROW_LABELS[row.key]) {
     base = TORNADO_NARROW_LABELS[row.key];
-  } else if (chartWidth() < 600 && row.key && TORNADO_SHORT_LABELS[row.key]) {
-    base = TORNADO_SHORT_LABELS[row.key];
   } else {
-    base = row.label || '';
-    // Strip a leading P# if the stored label already includes it, then wrap the name part.
-    base = base.replace(/^P\d+\s+/, '');
+    base = chartShortName(row.key, row.label);
   }
   return wrapTornadoLabel(withParamPrefix(row.key, base));
 }
@@ -1555,15 +1566,17 @@ function drawSwingChart(v) {
     return paramSortIndex(a.key) - paramSortIndex(b.key);
   });
   const traces = ordered.map(function(s) {
-    const name = withParamPrefix(s.key, (s.label || '').replace(/^P\d+\s+/, '') || s.key);
+    const shortName = chartLegendLabel(s.key, s.label);
+    const fullName = withParamPrefix(s.key, (s.label || '').replace(/^P\d+\s+/, '') || s.key);
     return {
       x: x_points,
       y: s.effects,
-      name: name,
+      name: shortName,
       type: 'scatter',
       mode: 'lines',
       visible: topKeys[s.key] ? true : 'legendonly',
-      hovertemplate: '%{y:.3f} pence per kilowatt-hour at %{x} gigawatts<extra>%{fullData.name}</extra>'
+      customdata: x_points.map(function() { return fullName; }),
+      hovertemplate: '%{y:.3f} pence per kilowatt-hour at %{x} gigawatts<extra>%{customdata}</extra>'
     };
   });
   const narrow = chartWidth() < 420;
@@ -1699,10 +1712,10 @@ function runTornado(v) {
         b: isNarrowChart() ? 90 : 72,
         l: chartWidth() < 420 ? 88 : (isNarrowChart() ? 110 : 8)
       },
-      // Fixed P-order keeps every row (including zero bars), so size height by row count on all widths.
+      // Fixed P-order keeps every row (including zero bars); tall enough that short labels do not overlap.
       height: Math.max(
-        chartWidth() < 420 ? 660 : 560,
-        (chartWidth() < 420 ? 32 : 26) * rows.length + (chartWidth() < 420 ? 220 : 180)
+        chartWidth() < 420 ? 720 : 640,
+        (chartWidth() < 420 ? 34 : 30) * rows.length + (chartWidth() < 420 ? 240 : 200)
       ),
       xaxis: {
         title: wrapChartTitle('Change in yearly cost from the usual value (pence per kilowatt-hour)'),
@@ -1715,12 +1728,12 @@ function runTornado(v) {
       },
       yaxis: {
         fixedrange: true,
-        automargin: chartWidth() >= 420,
+        automargin: true,
         tickfont: { size: chartWidth() < 420 ? 10 : (isNarrowChart() ? 10 : 11) },
         categoryorder: 'array',
         categoryarray: labels
       },
-      bargap: chartWidth() < 420 ? 0.32 : 0.15,
+      bargap: chartWidth() < 420 ? 0.28 : 0.22,
       barmode: 'overlay',
       showlegend: true,
       legend: {
