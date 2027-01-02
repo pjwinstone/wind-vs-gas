@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wind and gas: what a year of electricity could cost</title>
+<title>The cost of electricity for different amounts of installed wind capacity</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
   body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 10px; color: #222; background: #fafafa; }
@@ -148,7 +148,7 @@
 </style>
 </head>
 <body>
-<h1>Wind and gas: what a year of electricity could cost</h1>
+<h1>The cost of electricity for different amounts of installed wind capacity</h1>
 <p class="version" id="app_version_label"></p>
 <p class="sub">See how wind and gas could meet a year of electricity demand, and what that could cost. You can also compare the <button type="button" class="hint-term" data-help="lcoe">levelised cost of electricity</button> from one wind farm and one gas plant. Copy link saves every choice in the web address.</p>
 
@@ -1692,12 +1692,12 @@ function draw() {
     {
       x: wind_caps,
       y: system_costs,
-      name: 'Yearly cost, treating wind and demand as unrelated',
+      name: 'Electricity cost, treating wind and demand as unrelated',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#2b6cb0', width: 3 },
       yaxis: 'y1',
-      hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Yearly cost</extra>'
+      hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Electricity cost</extra>'
     },
     {
       x: wind_caps,
@@ -1769,7 +1769,7 @@ function draw() {
     title: { text: wrapChartTitle('Figure 1: Cost of electricity against installed wind capacity'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
     margin: { t: isNarrowChart() ? 52 : 40, r: isNarrowChart() ? 44 : 56, b: isNarrowChart() ? 210 : 140, l: 48 },
     xaxis: { title: wrapChartTitle('Installed wind capacity (gigawatts)'), fixedrange: true, automargin: true },
-    yaxis: { title: wrapChartTitle('Yearly cost (pence per kilowatt-hour)'), rangemode: 'tozero', fixedrange: true, automargin: true },
+    yaxis: { title: wrapChartTitle('Electricity cost (pence per kilowatt-hour)'), rangemode: 'tozero', fixedrange: true, automargin: true },
     yaxis2: { title: wrapChartTitle(isNarrowChart() ? 'Gas running / wind share (%)' : 'Gas running share / wind share of demand (%)'), range: [0, 100], fixedrange: true, overlaying: 'y', side: 'right', automargin: true },
     legend: legendBelow(),
     shapes: [

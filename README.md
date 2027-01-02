@@ -1,4 +1,4 @@
-# Wind vs Gas: Power Generation System Analysis & Levelised Cost
+# The cost of electricity for different amounts of installed wind capacity
 
 **Current version: 1.8.2 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
 
@@ -416,14 +416,14 @@ At the current installed wind capacity, using the **selected year's real hourly 
 Figures are numbered in page order (Main tab, then Distributions, then Cost of one plant).
 
 ### Figure 1: Cost of electricity against installed wind capacity
-Analyzes system economics as wind capacity scales from 0 to `sys_max_wind` GW:
-- **System Cost (solid blue line)**: The levelised system cost (p/kWh, left axis) under the deterministic independent model, which uses the specific selected year's distributions (or manual custom slider settings).
+Analyzes system economics as wind capacity scales from 0 to `sys_max_wind` GW. The **electricity cost** on the left axis is the **average cost over a year**: total yearly system cost divided by total yearly demand (shown in pence per kilowatt-hour).
+- **Electricity cost, treating wind and demand as unrelated (solid blue line)**: That average electricity cost (p/kWh, left axis) under the deterministic independent model, which uses the specific selected year's distributions (or manual custom slider settings).
 - **Gas Utilisation (dashed orange line)**: The capacity factor of the gas fleet (%, right axis) under the deterministic selected year's model.
 - **Wind Share (dotted green line)**: The percentage of annual demand met by wind (%, right axis) under the deterministic selected year's model.
 - **Red Dotted Vertical Line**: Highlights the current selected wind capacity (`sys_wind_cap`).
 - **Random simulation overlay**: On default inputs these curves load instantly from `data/default_results.json`. They do not recompute when you edit inputs; press **Run simulation** in the sticky menu bar (chunked, with a progress indicator). If the displayed curves no longer match the form values, the menu shows a warning until you run again or restore matching inputs:
-  - **Median (solid green line)**: The median system cost across iterations.
-  - **10th to 90th percentile range (shaded area)**: Where system cost falls in 80% of iterations.
+  - **Median (solid green line)**: The median electricity cost across iterations.
+  - **10th to 90th percentile range (shaded area)**: Where electricity cost falls in 80% of iterations.
   - **99th percentile (dashed line)**: A high-tail percentile that is more stable than the sample maximum.
   - **Worst case (solid red line)**: The maximum cost among all iterations — always shown.
 
@@ -722,6 +722,7 @@ If you would like to improve the model or change its assumptions:
 - Added **Reset to defaults** to the sticky top menu bar.
 - Restyled the menu so action buttons are compact solid controls (**Run simulation** primary) and the tabs are a classic underlined / raised strip with a clear divider between the two rows; tap targets stay at least 44 px.
 - Tightened Figure 3 tornado labels and left margin / bar height at phone width, and gave Figure 2 a little more right margin so it is not clipped at 390 px.
+- Renamed the page title (and this README) to *The cost of electricity for different amounts of installed wind capacity*, relabelled Figure 1’s left axis and matching legend wording to **Electricity cost**, and documented that the chart’s electricity cost is the average over a year (total yearly system cost ÷ total yearly demand).
 
 ### Version 1.8.1 (2 Jan 2027)
 - Made every Plotly chart fit the page width on phones: responsive sizing, autosize, 100% container width, and relayout on resize and tab switch.
