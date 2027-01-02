@@ -222,7 +222,7 @@
   </fieldset>
 
   <h2>Assumptions</h2>
-  <p class="note">Each assumption appears once. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Installed wind capacity is the point marked on the chart, so it has no range.</p>
+  <p class="note">Each assumption appears once. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Wind capacity for Figures 2 and 3 and the summary is the red marker on Figure 1, so it has no range.</p>
   <div class="param-scroll">
     <table class="param-table">
       <thead>
@@ -231,7 +231,7 @@
       <tbody>
         <tr><td>Average electricity demand</td><td data-label="Value"><input id="sys_avg_demand" type="number" step="0.1"></td><td data-label="Min"><input id="sys_avg_demand_min" type="number" step="0.1"></td><td data-label="Max"><input id="sys_avg_demand_max" type="number" step="0.1"></td><td data-label="Units">gigawatts</td></tr>
         <tr><td>Demand growth</td><td data-label="Value"><input id="g_demand" type="number" step="1"></td><td data-label="Min"><input id="g_demand_min" type="number" step="1"></td><td data-label="Max"><input id="g_demand_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
-        <tr><td>Installed wind capacity</td><td data-label="Value"><input id="sys_wind_cap" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">gigawatts</td></tr>
+        <tr><td>Wind capacity for Figures 2 and 3 and the summary (gigawatts)</td><td data-label="Value"><input id="sys_wind_cap" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">gigawatts</td></tr>
         <tr><td>Weighted average cost of capital</td><td data-label="Value"><input id="wacc" type="number" step="0.1"></td><td data-label="Min"><input id="wacc_min" type="number" step="0.1"></td><td data-label="Max"><input id="wacc_max" type="number" step="0.1"></td><td data-label="Units">percent</td></tr>
         <tr><td>Value of lost load</td><td data-label="Value"><input id="voll" type="number" step="1000"></td><td data-label="Min"><input id="voll_min" type="number" step="1000"></td><td data-label="Max"><input id="voll_max" type="number" step="1000"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
         <tr><td>Wind capital cost</td><td data-label="Value"><input id="w_capex" type="number" step="10"></td><td data-label="Min"><input id="w_capex_min" type="number" step="10"></td><td data-label="Max"><input id="w_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
@@ -2086,7 +2086,7 @@ if (el('reset_top')) el('reset_top').onclick = () => { resetToDefaults(); };
 const HELP = {
   sys_avg_demand: 'Average electricity demand is the typical power the country uses across the year. It matters because higher demand means more gas, and a greater chance that supply falls short. Choosing a real year sets this to that year’s average. The usual range is about 26 to 31 gigawatts.',
   g_demand: 'Demand growth raises electricity use, with a bigger rise in winter. Higher growth raises the busiest hours and the gas backup needed to keep the lights on. The usual value is zero, because the chosen year already sets demand.',
-  sys_wind_cap: 'Installed wind capacity is the size of the wind fleet used in the summary and marked on the cost chart. It has no minimum or maximum because the chart tries many wind sizes. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
+  sys_wind_cap: 'Wind capacity for Figures 2 and 3 and the summary sets the red dotted marker on Figure 1 and the wind level used for Figure 2, Figure 3 and the summary numbers. The Figure 1 curves themselves sweep all wind capacities up to the chart maximum, so this input has no minimum or maximum. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
   wacc: 'The weighted average cost of capital is the blended interest rate that investors and lenders require. It sets how much every pound of capital cost adds to each year’s bill, through the capital recovery factor. A higher rate therefore hits capital-heavy wind harder than fuel-heavy gas. The usual value of 7 percent is an illustrative placeholder.',
   voll: 'The value of lost load is the cost charged when demand cannot be met, for each megawatt-hour that goes unserved. It makes a shortage show up in the yearly cost. The usual £17,000 per megawatt-hour follows the London Economics 2013 study used when Great Britain set its reliability rules.',
   w_capex: 'Wind capital cost is what it costs to build the wind farm, per kilowatt, before interest. It is spread over the working life and is usually the largest part of wind cost. The usual £1,400 per kilowatt is an illustrative placeholder.',

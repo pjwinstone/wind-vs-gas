@@ -63,7 +63,7 @@ Top to bottom:
 - **Tornado sensitivity**: one-at-a-time minimum and maximum swings at the selected wind capacity, using the selected year's hourly series.
 - **Summary**: always includes the worst case when a random simulation run is present. It reports the screening crossover, the combined-cycle and open-cycle capacity split, energy from each gas type, input and implied value of lost load, and random simulation medians and worst cases.
 - **System settings**: load year, wind-capacity sweep maximum, auto-size switch, reliability hours, fixed gas capacity used only when auto-size is off, iterations, seed, vary mode, and **Run simulated years**.
-- **Parameters table**: every input appears once. Columns are the full plain-English name, central value, minimum, maximum, and units. Demand growth, average demand, and gas price each appear only once. Installed wind capacity is the chart sweep point, so it has no minimum or maximum. Gas backup capacity is auto-sized for each scenario when the switch is on.
+- **Parameters table**: every input appears once. Columns are the full plain-English name, central value, minimum, maximum, and units. Demand growth, average demand, and gas price each appear only once. Wind capacity for Figures 2 and 3 and the summary is the red marker on Figure 1 and the wind level for Figure 2, Figure 3 and the summary, so it has no minimum or maximum (Figure 1’s curves still sweep all wind capacities). Gas backup capacity is auto-sized for each scenario when the switch is on.
 
 Tap a dotted parameter name, or a dotted spelled-out term in a chart key or the summary, to read a short explanation. The same tap, or a tap elsewhere, closes it.
 
@@ -112,7 +112,7 @@ The following table details every input element in the dashboard's user interfac
 | **Gas backup capacity** | `sys_gas_cap` | System Parameters | GW | `45` | Fixed installed capacity of the dispatchable backup gas fleet. Ignored (greyed out) when auto-size is on. |
 | **Auto-size gas backup** | `auto_gas` | System Parameters | 0/1 | `1` (on) | When on, each scenario run chooses the smallest gas capacity that meets the reliability standard (hours/yr with residual demand above gas capacity). Encoded in the Copy-link URL. |
 | **Reliability standard** | `reliability_hours` | System Parameters | hours/yr | `3` | Target loss-of-load hours per year used for auto-sizing and for the implied-VoLL calculation (GB Capacity Market standard). |
-| **Installed wind capacity** | `sys_wind_cap` | System Parameters | GW | `30` | Currently installed wind capacity evaluated in Figure 2 (annual energy breakdown). |
+| **Wind capacity for Figures 2 and 3 and the summary** | `sys_wind_cap` | System Parameters | GW | `30` | Sets the red dotted marker on Figure 1 and the wind level used for Figure 2, Figure 3 and the summary numbers. Figure 1’s curves still sweep all wind capacities up to the chart maximum. Element id and URL hash key remain `sys_wind_cap`. |
 | **Max wind capacity for chart** | `sys_max_wind` | System Parameters | GW | `100` | The rightmost limit of the wind capacity axis on Figure 1 (system cost vs wind). |
 | **Random seed** | `random_seed` | Stochastic Simulation | Integer | `42` | The seed for the deterministic pseudo-random generator, ensuring reproducible random simulation runs. |
 | **Iterations** | `iterations` | Stochastic Simulation | Integer | `1000` | Number of random simulation iterations (allowed range 100–5000). |
@@ -723,6 +723,7 @@ If you would like to improve the model or change its assumptions:
 - Restyled the menu so action buttons are compact solid controls (**Run simulation** primary) and the tabs are a classic underlined / raised strip with a clear divider between the two rows; tap targets stay at least 44 px.
 - Tightened Figure 3 tornado labels and left margin / bar height at phone width, and gave Figure 2 a little more right margin so it is not clipped at 390 px.
 - Renamed the page title (and this README) to *The cost of electricity for different amounts of installed wind capacity*, relabelled Figure 1’s left axis and matching legend wording to **Electricity cost**, and documented that the chart’s electricity cost is the average over a year (total yearly system cost ÷ total yearly demand).
+- Renamed the `sys_wind_cap` input label to **Wind capacity for Figures 2 and 3 and the summary (gigawatts)** and updated its tap explanation: it sets the red dotted marker on Figure 1 and the wind level for Figure 2, Figure 3 and the summary, while Figure 1’s curves still sweep all wind capacities. Element id and URL hash key unchanged.
 
 ### Version 1.8.1 (2 Jan 2027)
 - Made every Plotly chart fit the page width on phones: responsive sizing, autosize, 100% container width, and relayout on resize and tab switch.
