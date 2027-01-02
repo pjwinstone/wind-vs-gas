@@ -1,6 +1,6 @@
 # The cost of electricity for different amounts of installed wind capacity
 
-**Current version: 1.9 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
+**Current version: 1.9.1 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
 
 This interactive, self-contained dashboard compares the generation costs of electricity in the United Kingdom under different wind and gas scenarios. Gas backup is split between a combined-cycle gas turbine and an open-cycle gas turbine. It provides a single-point levelised cost of electricity comparison as well as system-wide annual simulations. The system-wide models simulate the integration of variable wind generation and electricity demand across a full year, using both the Figure 1 simple curve (where hour-by-hour order is not known) and a random simulation. The random simulation is sometimes called a Monte Carlo simulation: the page repeats the year many times, with different weather or cost assumptions, and then reports the middle result and the worst result. The default is 1000 simulated years.
 
@@ -58,18 +58,19 @@ The page is a single column with three tabs. There is no left sidebar. The stick
 
 ### The year tab (default)
 Top to bottom:
-- **System cost vs wind capacity**: system cost on the left axis and gas utilisation / wind share on the right axis, as installed wind capacity sweeps up to the chosen maximum. After a random simulation run it also shows the median, the 10th to 90th percentile range, the 99th percentile, and the worst-case maximum.
-- **Annual energy breakdown**: demand against wind used, combined-cycle backup, open-cycle backup, and curtailed wind.
-- **Tornado sensitivity**: one-at-a-time minimum and maximum swings at the selected wind capacity, using the selected year's hourly series.
-- **Swing against wind**: how each assumption’s tornado swing changes as installed wind capacity sweeps from 0 GW to the chart maximum (default step 5 GW), with a dotted line at the selected wind capacity.
-- **Summary**: always includes the worst case when a random simulation run is present. It reports the screening crossover, the combined-cycle and open-cycle capacity split, energy from each gas type, input and implied value of lost load, and random simulation medians and worst cases.
-- **System settings**: load year, wind-capacity sweep maximum, auto-size switch, reliability hours, fixed gas capacity used only when auto-size is off, iterations, seed, vary mode, and **Run simulated years**.
-- **Parameters table** (The year tab): every yearly-model assumption appears once. Columns are the full plain-English name, central value, minimum, maximum, and units. Demand growth, average demand, and gas price each appear only once. Wind capacity for Figures 2 to 4 and the summary is the red marker on Figure 1 and the wind level for Figure 2, Figure 3, Figure 4 and the summary, so it has no minimum or maximum (Figure 1’s curves still sweep all wind capacities). Gas backup capacity is auto-sized for each scenario when the switch is on. The wind capacity factor for the single-plant comparison (`w_cf`) and Figure 7 chart axis settings (`x_min`, `x_max`, `y_max`) live on the Cost of one plant tab instead.
+- **System cost vs wind capacity** (Figure 1): system cost on the left axis and gas utilisation / wind share on the right axis, as installed wind capacity sweeps up to the chosen maximum. After a random simulation run it also shows the median, the 10th to 90th percentile range, the 99th percentile, and the worst-case maximum.
+- **Wind capacity for Figures 2 to 4 and the summary**: a slider plus number box directly above Figure 2. It snaps to the wind steps already computed (usually every 5 GW). Moving it updates Figures 1–4 and the summary from stored per-step results without re-running the simulation and without the mismatch warning. It stays in the URL hash.
+- **Annual energy breakdown** (Figure 2): demand against wind used, combined-cycle backup, open-cycle backup, and curtailed wind.
+- **Tornado sensitivity** (Figure 3): one-at-a-time minimum and maximum swings at the selected wind capacity, using the selected year's hourly series. Bars stay sorted by size; each bar is labelled with its fixed **P** number.
+- **Swing against wind** (Figure 4): how each assumption’s signed tornado effect changes as installed wind capacity sweeps from 0 GW to the chart maximum (default step 5 GW), with a dotted line at the selected wind capacity. The legend is ordered by P number in two columns.
+- **Summary**: always includes the worst case when a random simulation run is present. It reports the screening crossover, the combined-cycle and open-cycle capacity split, energy from each gas type, input and implied value of lost load, and random simulation medians and worst cases. Top drivers use the same P numbers.
+- **System settings**: load year, wind-capacity sweep maximum, auto-size switch, reliability hours, fixed gas capacity used only when auto-size is off, iterations, seed, and vary mode.
+- **Parameters table** (The year tab): every yearly-model assumption appears once with a fixed reference number **P1, P2, …** in table order (a Ref column). Other columns are the full plain-English name, central value, minimum, maximum, and units. Demand growth, average demand, and gas price each appear only once. Wind capacity for Figures 2 to 4 is the view control above Figure 2, not a row in this table. Gas backup capacity is auto-sized for each scenario when the switch is on. The wind capacity factor for the single-plant comparison (`w_cf`) and Figure 7 chart axis settings (`x_min`, `x_max`, `y_max`) live on the Cost of one plant tab instead.
 - **Year of real grid data**: the selector appears on The year tab and again on Wind and demand; both are the same logical control and stay in sync.
 
-Tap a dotted parameter name, or a dotted spelled-out term in a chart key or the summary, to read a short explanation. The same tap, or a tap elsewhere, closes it.
+Tap a dotted parameter name, or a dotted spelled-out term in a chart key or the summary, to read a short explanation (the bubble text is prefixed with the P number when the term is a numbered assumption). The same tap, or a tap elsewhere, closes it.
 
-Screenshot as text, The year tab: title and version; three tabs with The year selected; system-cost chart; energy chart; tornado; swing-against-wind chart; summary paragraph; settings block; one parameters table.
+Screenshot as text, The year tab: title and version; three tabs with The year selected; system-cost chart; wind-capacity slider; energy chart; tornado; swing-against-wind chart with two-column legend; summary paragraph; settings block; parameters table with Ref column.
 
 ### Wind and demand tab
 - Load-year selector, mirrored with the Main tab.
@@ -89,51 +90,81 @@ Screenshot as text, Cost of one plant tab: chart filling the width; dotted terms
 
 ## 3. Inputs, Parameters & Defaults
 
+### Parameter reference numbers (P1…P24)
+Every assumption in the on-page parameters table has a fixed reference number in **table order from top to bottom**. The mapping is defined once in code (`PARAM_KEYS` in `index.html`) so the table Ref column, Figure 3 bar labels, Figure 4 legend and hover text, tap-explanation bubbles, summary sentences, and this README all use the same IDs. Figure 3 stays sorted by swing size; the P numbers let you match a bar to the table and to the Figure 4 legend (which is ordered by P number, not by size).
+
+| Ref | HTML ID | Name |
+| :--- | :--- | :--- |
+| **P1** | `sys_avg_demand` | Average electricity demand |
+| **P2** | `g_demand` | Demand growth (weighted towards winter) |
+| **P3** | `wacc` | Weighted average cost of capital |
+| **P4** | `voll` | Value of lost load |
+| **P5** | `w_capex` | Wind capital cost |
+| **P6** | `w_life` | Wind operating lifetime |
+| **P7** | `w_fom` | Wind fixed operations and maintenance |
+| **P8** | `w_vom` | Wind variable operations and maintenance |
+| **P9** | `w_cf_uplift` | Extra wind output compared with the recorded year |
+| **P10** | `g_capex` | Combined-cycle gas turbine capital cost |
+| **P11** | `g_life` | Combined-cycle gas turbine operating lifetime |
+| **P12** | `g_fom` | Combined-cycle gas turbine fixed operations and maintenance |
+| **P13** | `g_vom` | Combined-cycle gas turbine variable operations and maintenance |
+| **P14** | `g_eff` | Combined-cycle gas turbine efficiency |
+| **P15** | `g_price` | Natural gas price / Gas price |
+| **P16** | `g_carbon` | Carbon price |
+| **P17** | `g_ef` | Carbon dioxide released per megawatt-hour of gas burned |
+| **P18** | `g_start` | Combined-cycle gas turbine start cost |
+| **P19** | `g_cycle` | Combined-cycle start cost spread over each megawatt-hour |
+| **P20** | `o_capex` | Open-cycle gas turbine capital cost |
+| **P21** | `o_life` | Open-cycle gas turbine operating lifetime |
+| **P22** | `o_fom` | Open-cycle gas turbine fixed operations and maintenance |
+| **P23** | `o_vom` | Open-cycle gas turbine variable operations and maintenance |
+| **P24** | `o_eff` | Open-cycle gas turbine efficiency |
+
 The following table details every input element in the dashboard's user interface, including its units, default value, and function:
 
 | Parameter / Input Name | HTML ID | UI Section | Units | Default Value | Functional Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Weighted average cost of capital** | `wacc` | Parameters | % | `7` | Blended interest rate investors and lenders require. It sets the yearly capital charge through the capital recovery factor, so it hits capital-heavy wind harder than fuel-heavy gas. Placeholder. Min/Max `5` / `9`. |
-| **Capital cost (Wind)** | `w_capex` | Wind | £/kW | `1400` | Upfront overnight construction cost of wind capacity. |
-| **Lifetime (Wind)** | `w_life` | Wind | Years | `25` | Estimated economic operating lifespan of the wind assets. |
-| **Fixed O&M (Wind)** | `w_fom` | Wind | £/kW/yr | `30` | Annual fixed operations and maintenance costs per kW of installed wind capacity. |
-| **Variable O&M (Wind)** | `w_vom` | Wind | £/MWh | `5` | Operations and maintenance costs incurred per unit of generated wind energy. |
+| **P3 Weighted average cost of capital** | `wacc` | Parameters | % | `7` | Blended interest rate investors and lenders require. It sets the yearly capital charge through the capital recovery factor, so it hits capital-heavy wind harder than fuel-heavy gas. Placeholder. Min/Max `5` / `9`. |
+| **P5 Capital cost (Wind)** | `w_capex` | Wind | £/kW | `1400` | Upfront overnight construction cost of wind capacity. |
+| **P6 Lifetime (Wind)** | `w_life` | Wind | Years | `25` | Estimated economic operating lifespan of the wind assets. |
+| **P7 Fixed O&M (Wind)** | `w_fom` | Wind | £/kW/yr | `30` | Annual fixed operations and maintenance costs per kW of installed wind capacity. |
+| **P8 Variable O&M (Wind)** | `w_vom` | Wind | £/MWh | `5` | Operations and maintenance costs incurred per unit of generated wind energy. |
 | **Wind capacity factor for the single-plant comparison** | `w_cf` | Cost of one plant | % of full output over a year | `30` | Used only on Figure 7 (single-plant LCOE). The yearly model uses real weather hours instead. Element id / URL key unchanged. |
-| **Capital cost (Gas)** | `g_capex` | Gas (CCGT) | £/kW | `800` | Upfront overnight construction cost of combined cycle gas turbine capacity. |
-| **Lifetime (Gas)** | `g_life` | Gas (CCGT) | Years | `25` | Estimated economic operating lifespan of the gas turbine assets. |
-| **Fixed O&M (Gas)** | `g_fom` | Gas (CCGT) | £/kW/yr | `15` | Annual fixed operations and maintenance costs per kW of gas fleet capacity. |
-| **Variable O&M (Gas)** | `g_vom` | Gas (CCGT) | £/MWh | `3` | Non-fuel, non-carbon variable O&M costs incurred per MWh of gas electricity. |
-| **Efficiency, HHV-ish** | `g_eff` | Gas (CCGT) | % | `55` | The thermal conversion efficiency of the gas fleet (converting gas fuel heat energy into electricity). |
-| **Gas price** | `g_price` | Gas (CCGT) | p/therm | `90` | Wholesale fuel cost of natural gas per therm. |
-| **Carbon price** | `g_carbon` | Gas (CCGT) | £/tCO₂ | `0` | The carbon tax or emissions trading system price per tonne of CO₂ emitted. Default `0` so carbon adds nothing unless you set a price. |
-| **Carbon dioxide released per megawatt-hour of gas burned** | `g_ef` | Parameters | tCO₂/MWh_gas | `0.184` | Carbon intensity of natural gas, expressed in tonnes of CO₂ per MWh of thermal fuel input. |
+| **P10 Capital cost (Gas)** | `g_capex` | Gas (CCGT) | £/kW | `800` | Upfront overnight construction cost of combined cycle gas turbine capacity. |
+| **P11 Lifetime (Gas)** | `g_life` | Gas (CCGT) | Years | `25` | Estimated economic operating lifespan of the gas turbine assets. |
+| **P12 Fixed O&M (Gas)** | `g_fom` | Gas (CCGT) | £/kW/yr | `15` | Annual fixed operations and maintenance costs per kW of gas fleet capacity. |
+| **P13 Variable O&M (Gas)** | `g_vom` | Gas (CCGT) | £/MWh | `3` | Non-fuel, non-carbon variable O&M costs incurred per MWh of gas electricity. |
+| **P14 Efficiency, HHV-ish** | `g_eff` | Gas (CCGT) | % | `55` | The thermal conversion efficiency of the gas fleet (converting gas fuel heat energy into electricity). |
+| **P15 Gas price** | `g_price` | Gas (CCGT) | p/therm | `90` | Wholesale fuel cost of natural gas per therm. |
+| **P16 Carbon price** | `g_carbon` | Gas (CCGT) | £/tCO₂ | `0` | The carbon tax or emissions trading system price per tonne of CO₂ emitted. Default `0` so carbon adds nothing unless you set a price. |
+| **P17 Carbon dioxide released per megawatt-hour of gas burned** | `g_ef` | Parameters | tCO₂/MWh_gas | `0.184` | Carbon intensity of natural gas, expressed in tonnes of CO₂ per MWh of thermal fuel input. |
 | **Lowest running share shown on Figure 7** | `x_min` | Cost of one plant → Chart settings | % | `5` | Left bound of the x-axis for Figure 7. Not a cost assumption. |
 | **Highest running share shown on Figure 7** | `x_max` | Cost of one plant → Chart settings | % | `95` | Right bound of the x-axis for Figure 7. Not a cost assumption. |
 | **Top of Figure 7** | `y_max` | Cost of one plant → Chart settings | p/kWh | `0` | Upper limit of Figure 7’s y-axis. `0` enables automatic scaling. Not a cost assumption. |
-| **Average electricity demand** | `sys_avg_demand` | Parameters | GW | year average (2022 is `28.51`; the fallback before a year loads is `30`) | Target average demand. Loading a historical year sets the central value to that year's average. Min/Max `26` / `31`, drawn each random simulation iteration when assumptions vary. |
+| **P1 Average electricity demand** | `sys_avg_demand` | Parameters | GW | year average (2022 is `28.51`; the fallback before a year loads is `30`) | Target average demand. Loading a historical year sets the central value to that year's average. Min/Max `26` / `31`, drawn each random simulation iteration when assumptions vary. |
 | **Gas backup capacity** | `sys_gas_cap` | System Parameters | GW | `45` | Fixed installed capacity of the dispatchable backup gas fleet. Ignored (greyed out) when auto-size is on. |
 | **Auto-size gas backup** | `auto_gas` | System Parameters | 0/1 | `1` (on) | When on, each scenario run chooses the smallest gas capacity that meets the reliability standard (hours/yr with residual demand above gas capacity). Encoded in the Copy-link URL. |
 | **Reliability standard** | `reliability_hours` | System Parameters | hours/yr | `3` | Target loss-of-load hours per year used for auto-sizing and for the implied-VoLL calculation (GB Capacity Market standard). |
-| **Wind capacity for Figures 2 to 4 and the summary** | `sys_wind_cap` | System Parameters | GW | `30` | Sets the red dotted marker on Figure 1 and the wind level used for Figure 2, Figure 3, Figure 4 and the summary numbers. Figure 1’s curves still sweep all wind capacities up to the chart maximum. Element id and URL hash key remain `sys_wind_cap`. |
+| **Wind capacity for Figures 2 to 4 and the summary** | `sys_wind_cap` | View control above Figure 2 | GW | `30` | Slider + number box above Figure 2. Sets the red dotted marker on Figure 1 and Figure 4 and the wind level for Figure 2, Figure 3, Figure 4 and the summary. Snaps to computed wind steps (usually 5 GW). Changing it updates those views from stored per-step results without re-running the simulation and without the results-mismatch warning; it remains in the URL hash. Figure 1’s curves still sweep all wind capacities up to the chart maximum. Element id / URL key remain `sys_wind_cap`. |
 | **Max wind capacity for chart** | `sys_max_wind` | System Parameters | GW | `100` | The rightmost limit of the wind capacity axis on Figure 1 and Figure 4. |
 | **Random seed** | `random_seed` | Stochastic Simulation | Integer | `42` | The seed for the deterministic pseudo-random generator, ensuring reproducible random simulation runs. |
 | **Iterations** | `iterations` | Stochastic Simulation | Integer | `1000` | Number of random simulation iterations (allowed range 100–5000). |
 | **Vary** | `vary_mode` | Stochastic Simulation | Enum | `Both` | `Weather only`, `Assumptions only`, or `Both` — which uncertainty sources are sampled. |
-| **Value of lost load (VoLL)** | `voll` | Finance | £/MWh | `17000` | Central VoLL charged on unserved energy when residual demand exceeds gas capacity. Default matches the GB EMR reliability-standard methodology (~£17,000/MWh from the London Economics 2013 study). |
+| **P4 Value of lost load (VoLL)** | `voll` | Finance | £/MWh | `17000` | Central VoLL charged on unserved energy when residual demand exceeds gas capacity. Default matches the GB EMR reliability-standard methodology (~£17,000/MWh from the London Economics 2013 study). |
 | **Value of lost load Min / Max** | `voll_min`, `voll_max` | Parameters | £/MWh | `6000` / `30000` | Placeholder random simulation range for the value of lost load. |
-| **Wind CF uplift** | `w_cf_uplift` | Wind | % | `0` | Placeholder uplift for newer/offshore turbines; applied multiplicatively to CF and capped at 100%. |
+| **P9 Wind CF uplift** | `w_cf_uplift` | Wind | % | `0` | Placeholder uplift for newer/offshore turbines; applied multiplicatively to CF and capped at 100%. |
 | **Wind CF uplift Min / Max** | `w_cf_uplift_min`, `w_cf_uplift_max` | Parameters | % | `0` / `20` | Placeholder random simulation range for CF uplift. |
-| **Demand growth (weighted towards winter)** | `g_demand` | Parameters | % | `0` | Placeholder extra demand from heat pumps/EVs; winter-weighted in hourly models. |
+| **P2 Demand growth (weighted towards winter)** | `g_demand` | Parameters | % | `0` | Placeholder extra demand from heat pumps/EVs; winter-weighted in hourly models. |
 | **Demand growth Min / Max** | `g_demand_min`, `g_demand_max` | Parameters | % | `0` / `30` | Placeholder random simulation range for demand growth. |
 | **Weighted average cost of capital Min / Max** | `wacc_min`, `wacc_max` | Parameters | % | `5` / `9` | Plus or minus two standard deviations for the random simulation normal draw. The central value still drives the deterministic and levelised-cost lines. |
 | **Average demand Min / Max** | `sys_avg_demand_min`, `sys_avg_demand_max` | Parameters | GW | `26` / `31` | Normal-draw range for average demand. |
-| **Combined-cycle start cost** | `g_start` | Parameters | £/MW/start | `55` | Hourly-model warm-start cost. Default is the NREL Kumar 2012 Gas-CC warm-start median of $55/MW in 2011 dollars, used as pounds with that currency caveat. Min/Max `32` / `93` follow the study 25th and 75th percentiles. |
-| **Combined-cycle start cost spread over each megawatt-hour** | `g_cycle` | Parameters | £/MWh | `4` | Used in the Figure 1 simple curve, where the hour-by-hour order is not known, so each start cannot be counted. Flat adder on combined-cycle generation on that curve. Placeholder, because start cost per MWh depends on the operating regime. Min/Max `0` / `15`. |
-| **Open-cycle capital cost** | `o_capex` | Parameters | £/kW | `500` | DESNZ Electricity Generation Costs 2023 medium construction cost. Min/Max `300` / `800` are the published low and high construction costs. |
-| **Open-cycle lifetime** | `o_life` | Parameters | years | `25` | DESNZ 2023 lifetime. Min/Max `20` / `30` are placeholders. |
-| **Open-cycle fixed operations and maintenance** | `o_fom` | Parameters | £/kW/yr | `7.3` | DESNZ 2023 £7,300/MW/yr. Min/Max `5` / `12` are placeholders. |
-| **Open-cycle variable operations and maintenance** | `o_vom` | Parameters | £/MWh | `1` | DESNZ 2023. Min/Max `0.5` / `3` are placeholders. |
-| **Open-cycle efficiency** | `o_eff` | Parameters | % | `34` | DESNZ 2023. Min/Max `30` / `40` are placeholders. |
+| **P18 Combined-cycle start cost** | `g_start` | Parameters | £/MW/start | `55` | Hourly-model warm-start cost. Default is the NREL Kumar 2012 Gas-CC warm-start median of $55/MW in 2011 dollars, used as pounds with that currency caveat. Min/Max `32` / `93` follow the study 25th and 75th percentiles. |
+| **P19 Combined-cycle start cost spread over each megawatt-hour** | `g_cycle` | Parameters | £/MWh | `4` | Used in the Figure 1 simple curve, where the hour-by-hour order is not known, so each start cannot be counted. Flat adder on combined-cycle generation on that curve. Placeholder, because start cost per MWh depends on the operating regime. Min/Max `0` / `15`. |
+| **P20 Open-cycle capital cost** | `o_capex` | Parameters | £/kW | `500` | DESNZ Electricity Generation Costs 2023 medium construction cost. Min/Max `300` / `800` are the published low and high construction costs. |
+| **P21 Open-cycle lifetime** | `o_life` | Parameters | years | `25` | DESNZ 2023 lifetime. Min/Max `20` / `30` are placeholders. |
+| **P22 Open-cycle fixed operations and maintenance** | `o_fom` | Parameters | £/kW/yr | `7.3` | DESNZ 2023 £7,300/MW/yr. Min/Max `5` / `12` are placeholders. |
+| **P23 Open-cycle variable operations and maintenance** | `o_vom` | Parameters | £/MWh | `1` | DESNZ 2023. Min/Max `0.5` / `3` are placeholders. |
+| **P24 Open-cycle efficiency** | `o_eff` | Parameters | % | `34` | DESNZ 2023. Min/Max `30` / `40` are placeholders. |
 | **Wind capex Min / Max** | `w_capex_min`, `w_capex_max` | Parameters | £/kW | `1200` / `1800` | Placeholder MC range. |
 | **Wind life Min / Max** | `w_life_min`, `w_life_max` | Parameters | Years | `20` / `30` | Placeholder MC range. |
 | **Wind FOM Min / Max** | `w_fom_min`, `w_fom_max` | Parameters | £/kW/yr | `25` / `40` | Placeholder MC range. |
@@ -435,17 +466,17 @@ A vertical stacked bar chart that visually audits energy balances:
 - **Right Bar (System Energy)**: Stacked bar showing how demand was satisfied. It stacks **Wind Used**, **combined-cycle backup**, and **open-cycle backup**. **Curtailed Wind** is stacked on top; since curtailed wind was not delivered to meet demand, it exceeds the demand bar.
 
 ### Figure 3: How much each assumption moves the yearly cost
-Tornado chart below Figure 2 on The year tab; no-zoom / touch-to-read like the other Plotly charts. Each assumption is shown as two overlaid bars from the usual (central) cost: one for the assumption at its **minimum** and one for the assumption at its **maximum**, with a legend and hover/tap text that include those min and max values and the resulting costs. Bars are ordered by absolute size of the move. Default-input tornado bars are included in `data/default_results.json`.
+Tornado chart below Figure 2 on The year tab; no-zoom / touch-to-read like the other Plotly charts. Each assumption is shown as two overlaid bars from the usual (central) cost: one for the assumption at its **minimum** and one for the assumption at its **maximum**, with a legend and hover/tap text that include those min and max values and the resulting costs. Bars are ordered by absolute size of the move; each bar label is prefixed with its fixed **P** number (for example `P15 Gas price`) so it matches the parameters table and Figure 4 even though the order differs. On narrow screens the label may use the P number with a short name. Default-input tornado values are stored per wind step in `data/default_results.json` (drawn from the Figure 4 min/max cost series).
 
 ### Figure 4: How much each assumption moves the cost at different amounts of wind
-Line chart directly under Figure 3 on The year tab. For each assumption with a Min/Max range it plots the **signed** effect — electricity cost with the assumption at its maximum minus cost with it at its minimum, holding everything else central — against installed wind capacity from 0 GW to `sys_max_wind`, using the same selected-year hourly method as Figure 3. A positive value means raising that assumption raises the electricity cost; a negative value means raising it lowers the cost. The y-axis is labelled *Change in electricity cost when the assumption goes from its minimum to its maximum (pence per kilowatt-hour)* and includes a clear zero line. The default sweep uses a 5 GW step for speed (the same step as the random-simulation overlay on Figure 1). A red dotted vertical line marks the selected wind capacity so the chart lines up with Figure 3. By default the six assumptions with the largest **absolute** effect at that selected wind capacity are drawn as lines; the others start as Plotly `legendonly` entries and can be turned on from the legend below the plot. Like the random-simulation overlay, these curves load from `data/default_results.json` on default inputs and recompute only when **Run simulation** is pressed (chunked and cancellable, with a progress indicator).
+Line chart directly under Figure 3 on The year tab. For each assumption with a Min/Max range it plots the **signed** effect — electricity cost with the assumption at its maximum minus cost with it at its minimum, holding everything else central — against installed wind capacity from 0 GW to `sys_max_wind`, using the same selected-year hourly method as Figure 3. A positive value means raising that assumption raises the electricity cost; a negative value means raising it lowers the cost. The y-axis is labelled *Change in electricity cost when the assumption goes from its minimum to its maximum (pence per kilowatt-hour)* and includes a clear zero line. The default sweep uses a 5 GW step for speed (the same step as the random-simulation overlay on Figure 1). A red dotted vertical line marks the selected wind capacity so the chart lines up with Figure 3. By default the six assumptions with the largest **absolute** effect at that selected wind capacity are drawn as lines; the others start as Plotly `legendonly` entries and can be turned on from the legend below the plot. The legend is ordered by **P number** (not by size) and laid out in **two columns** (`entrywidthmode: fraction`, `entrywidth: 0.5`). Trace and hover names use the same P-prefixed labels as Figure 3. Like the random-simulation overlay, these curves load from `data/default_results.json` on default inputs and recompute only when **Run simulation** is pressed (chunked and cancellable, with a progress indicator).
 
 At the default inputs (2022 weather, 30 GW selected wind, auto-sized gas backup), a headless regenerate of `data/default_results.json` shows:
 
 - **Drivers that grow with wind**: wind capital cost’s signed effect rises from about **0.00** p/kWh at 0 GW to **0.62** at 30 GW, **1.24** at 60 GW and **1.86** at 90 GW (raising wind capital always raises cost once wind is installed). The cost of capital rises from about **0.43** at 0 GW to **0.89**, **1.37** and **1.86** p/kWh over the same points, as more of the bill is capital recovery on wind. Wind fixed O&M and a longer wind lifetime (which *lowers* cost when raised) also become larger in absolute size as wind capacity grows.
 - **Drivers that shrink with wind**: gas price remains the largest absolute driver at low and medium wind, but its signed effect falls from about **6.25** p/kWh at 0 GW to **3.98** at 30 GW, **2.24** at 60 GW and **1.46** at 90 GW as gas generates a smaller share of energy. Combined-cycle efficiency (raising it *lowers* cost) shrinks from about **−1.01** to **−0.63**, **−0.33** and **−0.19** p/kWh. Combined-cycle capital cost similarly fades from about **0.52** to **0.37**, **0.28** and **0.23** p/kWh.
 - **Demand-side sign flip**: demand growth is near zero at low wind (**−0.02** at 0 GW, **+0.05** at 30 GW) but becomes a large *negative* effect at high wind (**−0.28** at 60 GW, **−0.83** at 90 GW). Average demand follows the same pattern (**0.00**, **+0.04**, **−0.26**, **−0.66** p/kWh). When the effect is negative, raising demand lowers the cost *per kilowatt-hour* because fixed build and keep-ready costs — especially wind capital at high installed capacity — are spread over more electricity, while gas backup is auto-sized to the reliability standard rather than held fixed. At the default 30 GW point the demand-growth effect is still a small cost increase.
-- **Top six by absolute size at 30 GW** (the default selection drawn on load): gas price (**+3.98**); cost of capital (**+0.88**); combined-cycle efficiency (**−0.63**); wind capital cost (**+0.62**); extra wind output (**−0.39**); combined-cycle capital cost (**+0.37**). So raising gas price, the cost of capital, wind capital or combined-cycle capital raises the yearly cost; raising combined-cycle efficiency or extra wind output lowers it.
+- **Top six by absolute size at 30 GW** (the default selection drawn on load): **P15** gas price (**+3.98**); **P3** cost of capital (**+0.88**); **P14** combined-cycle efficiency (**−0.63**); **P5** wind capital cost (**+0.62**); **P9** extra wind output (**−0.39**); **P10** combined-cycle capital cost (**+0.37**). So raising gas price, the cost of capital, wind capital or combined-cycle capital raises the yearly cost; raising combined-cycle efficiency or extra wind output lowers it.
 
 ### Figures 5–6: Wind and demand distributions
 These small bar charts (Wind and demand tab) plot the normalised relative frequencies (y-axis, %) against the bin values (x-axis). Figure 5 is wind capacity-factor midpoints; Figure 6 is demand as a percentage of average demand.
@@ -693,7 +724,7 @@ Numbers below were read from a headless run of the page after load (2022 pattern
 - **Implied value of lost load**: median `£18,991/MWh`; worst case `£31,571/MWh`
 
 #### Which assumptions move the yearly cost (2022 hourly weather at 30 GW; usual cost about 6.99 p/kWh)
-The three largest changes: **Gas price** (`3.98` p/kWh), **weighted average cost of capital** (`0.88` p/kWh), **combined-cycle efficiency** (`0.63` p/kWh). Carbon price changes the cost by `0.00` p/kWh while its minimum and maximum are both `0`. The worst case across all the simulated years is the figure to plan for, because the lights must stay on even in the worst year.
+The three largest changes: **P15 Gas price** (`3.98` p/kWh), **P3 weighted average cost of capital** (`0.88` p/kWh), **P14 combined-cycle efficiency** (`0.63` p/kWh). **P16** Carbon price changes the cost by `0.00` p/kWh while its minimum and maximum are both `0`. The worst case across all the simulated years is the figure to plan for, because the lights must stay on even in the worst year.
 
 ---
 
@@ -726,6 +757,12 @@ If you would like to improve the model or change its assumptions:
 ---
 
 ## Version History (Changelog)
+
+### Version 1.9.1 (2 Jan 2027)
+- Gave every Assumptions-table parameter a fixed reference number **P1…P24** from a single `PARAM_KEYS` list (table order). The Ref column, Figure 3 labels, Figure 4 legend/hover text, tap bubbles, summary sentences, and README use the same mapping. Tornado bars stay sorted by size.
+- Laid out the Figure 4 legend in two columns (`entrywidthmode: fraction`, `entrywidth: 0.5`) and ordered legend entries by P number.
+- Moved **Wind capacity for Figures 2 to 4 and the summary** (`sys_wind_cap`) out of the parameters table to a slider + number box directly above Figure 2. It snaps to computed wind steps (usually 5 GW), stays in the URL hash, and is excluded from the results-mismatch check.
+- Changing that control updates Figures 1–4 and the summary instantly from stored per-step results (energy breakdown, gas split, tornado min/max costs from Figure 4, and simulation percentiles) without re-running the simulation. Extended `data/default_results.json` with `energy_by_wind`, `summaries_by_wind`, and swing `baseCosts` / per-series `cMin`/`cMax`.
 
 ### Version 1.9 (2 Jan 2027)
 - Added **Figure 4** under the tornado on The year tab: signed tornado effect (cost at assumption max minus cost at min) against installed wind capacity, with a zero line, a dotted line at the selected wind capacity, top-six absolute effects drawn by default, and other assumptions available from the legend.

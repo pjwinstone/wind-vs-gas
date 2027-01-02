@@ -88,7 +88,8 @@ const payload = await page.evaluate(async () => {
     swingCurves: {
       x_points: __swingCache.x_points,
       year: __swingCache.year,
-      series: __swingCache.series
+      series: __swingCache.series,
+      baseCosts: __swingCache.baseCosts
     }
   };
 });
