@@ -1,6 +1,6 @@
 # Wind vs Gas: Power Generation System Analysis & Levelised Cost
 
-This interactive, self-contained dashboard compares the generation costs of electricity in the United Kingdom under different wind and gas (Combined Cycle Gas Turbine, or CCGT) scenarios. It provides a single-point Levelised Cost of Electricity (LCOE) comparison as well as system-wide annual simulations. The system-wide models simulate the integration of variable wind generation and electricity demand across a full year, utilizing both a 144-state deterministic frequency distribution (histogram) model and a 100-year stochastic Monte Carlo simulation.
+This interactive, self-contained dashboard compares the generation costs of electricity in the United Kingdom under different wind and gas (Combined Cycle Gas Turbine, or CCGT) scenarios. It provides a single-point Levelised Cost of Electricity (LCOE) comparison as well as system-wide annual simulations. The system-wide models simulate the integration of variable wind generation and electricity demand across a full year, utilizing both a 144-state deterministic frequency distribution (histogram) model and a stochastic Monte Carlo simulation (default 1000 iterations) that can vary weather years and/or cost assumptions.
 
 The live application is hosted at [https://pjwinstone.github.io/wind-vs-gas/](https://pjwinstone.github.io/wind-vs-gas/). All inputs, historical years, and slider configurations are dynamically encoded into the URL hash, allowing users to save, share, and discuss exact scenarios.
 
@@ -39,7 +39,7 @@ To use the model:
 2. Click the **How it works** button near the top of the page to open this README guide in a new tab.
 3. Select a historical UK grid dataset year (from 2012 to 2025) or manually adjust the sliders to define custom wind capacity factor and electricity demand distributions.
 4. Modify the economic and technical inputs (WACC, capital costs, lifetimes, O&M costs, gas and carbon prices) to reflect your assumptions.
-5. Click **Run 100 Simulated Years** to run the stochastic Monte Carlo model over 100 synthesized weather years.
+5. Optionally open **Uncertainty ranges (for MC)** to set Min/Max for each cost assumption, choose **Vary** (Weather only / Assumptions only / Both), set **Iterations** (default 1000), then click **Run simulated years**.
 6. Share your exact configuration: click **Copy link with these assumptions** at the bottom of the sidebar. This generates a shareable URL containing the complete set of parameters encoded in the URL hash (e.g., `#wacc=7&w_capex=1400...`). Anyone opening this link will see the identical inputs, sliders, and chart curves.
 7. To revert to the default state, click the **Reset to defaults** button.
 
@@ -54,12 +54,14 @@ This section analyzes how wind and gas behave together in a power system over a 
 - **Sidebar Controls**:
   - **Load Historical UK Year**: A dropdown to load actual hourly UK grid patterns (years 2012–2025) into the wind and demand distributions, or select "Custom (sliders)".
   - **System Parameters**: Inputs to define the average power demand, gas fleet backup capacity, currently installed wind capacity, and the maximum wind capacity shown on the optimization chart.
-  - **Stochastic Simulation**: A field to set the pseudo-random seed and a button to run the 100-year stochastic Monte Carlo simulation.
+  - **Stochastic Simulation**: Random seed, iteration count (100–5000, default 1000), Vary mode (Weather only / Assumptions only / Both), and **Run simulated years**.
+  - **Uncertainty ranges**: Collapsible Min/Max fields for Monte Carlo cost/finance draws (placeholders), plus VoLL, wind CF uplift, and demand growth ranges.
   - **Histogram Sliders (relative hours)**: An interactive table featuring 24 sliders (12 for wind capacity factor, 12 for demand index levels) representing relative hours spent in each bin. Normalised percentages are updated dynamically. Adjusting any slider automatically changes the dataset year selection to "Custom (sliders)".
 - **Main Panel Displays**:
   - **Distribution Charts**: Small, responsive bar charts displaying the normalised Wind CF and Demand distributions.
   - **Annual Energy Breakdown (Chart A)**: A stacked bar chart comparing the total annual demand against actual dispatched system energy (Wind Used, Gas Backup, and Curtailed/Wasted Wind) under the current installed wind capacity.
-  - **System Cost vs. Wind Capacity (Chart B)**: A continuous line chart showing how system-wide electricity cost (left y-axis) and gas fleet utilization/wind share (right y-axis) change as installed wind capacity scales from 0 GW to the user-specified maximum. It overlays the deterministic cost curves and, if simulated, the stochastic Monte Carlo median, P10–P90 range, and maximum cost curves.
+  - **System Cost vs. Wind Capacity (Chart B)**: A continuous line chart showing how system-wide electricity cost (left y-axis) and gas fleet utilization/wind share (right y-axis) change as installed wind capacity scales from 0 GW to the user-specified maximum. It overlays the deterministic cost curves and, if simulated, the stochastic Monte Carlo median, P10–P90 range, P99, and worst-case (maximum) cost curves.
+  - **Tornado sensitivity**: Horizontal bars at the current wind capacity showing the swing in system cost when each uncertain assumption is moved to its Min and Max (others held at central), using the selected year's real hourly dispatch.
   - **System Summary & Warnings**: A textual output highlighting the exact share of demand met by wind, wind curtailment, gas backup utilization, overall system cost, peak demand, and optimal wind capacity. It outputs a prominent warning if the gas backup capacity is insufficient to meet peak or worst-case residual demand.
 
 ### Section 2: Single Point Analysis (LCOE against Utilisation)
@@ -102,6 +104,26 @@ The following table details every input element in the dashboard's user interfac
 | **Installed wind capacity** | `sys_wind_cap` | System Parameters | GW | `30` | Currently installed wind capacity evaluated in the Chart A annual energy breakdown. |
 | **Max wind capacity for chart** | `sys_max_wind` | System Parameters | GW | `100` | The rightmost limit of the wind capacity axis on the system optimization curve (Chart B). |
 | **Random seed** | `random_seed` | Stochastic Simulation | Integer | `42` | The seed for the deterministic pseudo-random generator, ensuring reproducible Monte Carlo runs. |
+| **Iterations** | `iterations` | Stochastic Simulation | Integer | `1000` | Number of Monte Carlo iterations (allowed range 100–5000). |
+| **Vary** | `vary_mode` | Stochastic Simulation | Enum | `Both` | `Weather only`, `Assumptions only`, or `Both` — which uncertainty sources are sampled. |
+| **Value of lost load (VoLL)** | `voll` | Finance | £/MWh | `17000` | Placeholder central VoLL charged on unserved energy when residual demand exceeds gas capacity. |
+| **VoLL Min / Max** | `voll_min`, `voll_max` | Uncertainty ranges | £/MWh | `6000` / `30000` | Placeholder Monte Carlo range for VoLL (uniform draw). |
+| **Wind CF uplift** | `w_cf_uplift` | Wind | % | `0` | Placeholder uplift for newer/offshore turbines; applied multiplicatively to CF and capped at 100%. |
+| **Wind CF uplift Min / Max** | `w_cf_uplift_min`, `w_cf_uplift_max` | Uncertainty ranges | % | `0` / `20` | Placeholder Monte Carlo range for CF uplift. |
+| **Demand growth** | `g_demand` | System Parameters | % | `0` | Placeholder extra demand from heat pumps/EVs; winter-weighted in hourly models. |
+| **Demand growth Min / Max** | `g_demand_min`, `g_demand_max` | Uncertainty ranges | % | `0` / `30` | Placeholder Monte Carlo range for demand growth. |
+| **WACC Min / Max** | `wacc_min`, `wacc_max` | Uncertainty ranges | % | `5` / `9` | Placeholder MC range (uniform). Central `wacc` still drives deterministic/LCOE lines. |
+| **Wind capex Min / Max** | `w_capex_min`, `w_capex_max` | Uncertainty ranges | £/kW | `1200` / `1800` | Placeholder MC range. |
+| **Wind life Min / Max** | `w_life_min`, `w_life_max` | Uncertainty ranges | Years | `20` / `30` | Placeholder MC range. |
+| **Wind FOM Min / Max** | `w_fom_min`, `w_fom_max` | Uncertainty ranges | £/kW/yr | `25` / `40` | Placeholder MC range. |
+| **Wind VOM Min / Max** | `w_vom_min`, `w_vom_max` | Uncertainty ranges | £/MWh | `3` / `7` | Placeholder MC range. |
+| **Gas capex Min / Max** | `g_capex_min`, `g_capex_max` | Uncertainty ranges | £/kW | `600` / `1000` | Placeholder MC range. |
+| **Gas life Min / Max** | `g_life_min`, `g_life_max` | Uncertainty ranges | Years | `20` / `30` | Placeholder MC range. |
+| **Gas FOM Min / Max** | `g_fom_min`, `g_fom_max` | Uncertainty ranges | £/kW/yr | `10` / `20` | Placeholder MC range. |
+| **Gas VOM Min / Max** | `g_vom_min`, `g_vom_max` | Uncertainty ranges | £/MWh | `2` / `5` | Placeholder MC range. |
+| **Gas efficiency Min / Max** | `g_eff_min`, `g_eff_max` | Uncertainty ranges | % | `50` / `60` | Placeholder MC range. |
+| **Gas price Min / Max** | `g_price_min`, `g_price_max` | Uncertainty ranges | p/therm | `50` / `150` | Placeholder MC range. |
+| **Carbon price Min / Max** | `g_carbon_min`, `g_carbon_max` | Uncertainty ranges | £/tCO₂ | `30` / `100` | Placeholder MC range. |
 | **Wind CF Sliders** | `w_bin_0` to `w_bin_11` | Histogram Table | Relative | (various) | Sliders setting relative hours for 12 wind capacity factor bins (midpoints 3.75% to 86.25%). |
 | **Demand % Sliders** | `d_bin_0` to `d_bin_11` | Histogram Table | Relative | (various) | Sliders setting relative hours for 12 demand index bins (midpoints 63.75% to 146.25%). |
 | **Dataset Year** | `selected_year` | Load Historical UK Year | Year / Text | `2022` | Selects a historical year (2012–2025) to automatically populate the 24 sliders, or custom. |
@@ -205,11 +227,13 @@ hours_state = p_{i,j} * 8760
 
 #### 4. Grid Dispatch and Curtailment
 For each of the `12 * 12 = 144` joint states, the system dispatches generation to meet demand:
-- **Available Wind Power (GW)**: `A = W * CF_i` (where `W` is installed wind capacity in GW and `CF_i` is the wind capacity factor of bin `i`).
-- **Demand (GW)**: `D = D_levels[j]`.
+- **Available Wind Power (GW)**: `A = W * CF_i` (where `W` is installed wind capacity in GW and `CF_i` is the wind capacity factor of bin `i`, including any CF uplift capped at 1).
+- **Demand (GW)**: `D = D_levels[j]` (histogram demand levels may include a flat demand-growth scale).
 - **Used Wind Power (GW)**: `U = min(A, D)`.
 - **Curtailed Wind Power (GW)**: `C = A - U` (representing available wind energy that exceeds instantaneous demand and must be wasted).
-- **Gas Fleet Backup Power Required (GW)**: `G = D - U`.
+- **Residual (GW)**: `R = D - U`.
+- **Gas Fleet Backup Power (GW)**: `G = min(R, sys_gas_cap)`.
+- **Unserved Power (GW)**: `U_unserved = R - G`.
 
 #### 5. Annual Energy Totals
 The state values are multiplied by state hours and integrated over all 144 states to find annual energy figures in megawatt-hours (MWh):
@@ -239,13 +263,14 @@ Total Annual Gas Generation (MWh) = sum_{i,j} ((D_levels[j] - min(W * CF_i, D_le
 The total system-wide annualized cost is calculated as the sum of fixed and variable costs for both the wind and gas fleets, divided by the total electricity delivered to demand:
 
 ```
-Annual_Cost = Wind_Fixed_Cost + Gas_Fixed_Cost + Wind_Variable_Cost + Gas_Variable_Cost
+Annual_Cost = Wind_Fixed_Cost + Gas_Fixed_Cost + Wind_Variable_Cost + Gas_Variable_Cost + VoLL_Cost
 ```
 Where:
 - `Wind_Fixed_Cost (£/year) = W * 1,000,000 * (w_capex * CRF_w + w_fom)`
 - `Gas_Fixed_Cost (£/year) = sys_gas_cap * 1,000,000 * (g_capex * CRF_g + g_fom)`
 - `Wind_Variable_Cost (£/year) = w_vom * Wind_Used_MWh`
 - `Gas_Variable_Cost (£/year) = (g_vom + fuel + carbon) * Gas_Generation_MWh`
+- `VoLL_Cost (£/year) = voll * Unserved_MWh`
 *(Multiplying capacities by 1,000,000 converts GW capacities to kW to align with £/kW capex/fixed O&M units)*
 
 Finally, the overall levelised system cost in p/kWh is:
@@ -259,7 +284,7 @@ The model loops through installed wind capacities (`W`) from `0` to `sys_max_win
 ---
 
 ### Stochastic Monte Carlo Simulation
-While the deterministic 144-state model treats wind and demand as independent and ignores hourly chronological sequences, the stochastic simulation captures chronological structures and inter-year variability.
+While the deterministic 144-state model treats wind and demand as independent and ignores hourly chronological sequences, the stochastic simulation captures chronological structures, inter-year weather variability, and (optionally) uncertainty in cost assumptions.
 
 #### 1. Seasonal Block Bootstrap
 The simulation employs a seasonal block bootstrap technique to preserve chronological correlations, short-term weather patterns (like multi-day wind droughts or diurnal demand cycles), and critical seasonal alignments (since both wind generation and electricity demand are significantly higher in winter):
@@ -268,43 +293,46 @@ The simulation employs a seasonal block bootstrap technique to preserve chronolo
 - The block pool consists of all weeks across all available historical years (2012–2025), totaling 728 weeks.
 - If no historical data is available, a default pool of 52 weeks is programmatically generated using sine waves.
 
-#### 2. Synthetic Year Generation
-For each of the 100 simulation runs, a synthetic year of 52 weeks (8736 hours) is built using calendar-matched, seasonally-aligned bootstrap weeks:
-- For each synthetic week index `k` from `0` to `51`:
-  - A random historical year is selected from all available years (2012–2025).
-  - A week-of-year index is chosen at random within a window of `[k - 1, k, k + 1]`, wrapping around at the year ends (using modulo arithmetic to wrap week -1 to week 51, and week 52 to week 0).
-  - This ensures that the synthetic week `k` is always drawn from a seasonally-relevant window (the matching calendar week, one week prior, or one week after) of a random historical year, keeping seasons aligned.
-  - The corresponding 168-hour matched pair of wind capacity factors (`cf`) and demand levels (`dem`) is extracted.
-- These 52 seasonally-aligned weeks are concatenated into a synthetic year of `52 * 168 = 8736` hours of wind capacity factors (`cf_arr`) and demand levels (`dem_arr`), where each week's normalized demand is scaled by the target average-demand input parameter `sys_avg_demand`.
-- The synthetic demand levels are then finally rescaled to ensure their average matches `sys_avg_demand` exactly:
-  ```
-  avg_dem = sum_{h=0}^{8735} (dem_arr[h]) / 8736
-  scale = sys_avg_demand / avg_dem
-  dem_arr[h] = dem_arr[h] * scale
-  ```
+#### 2. Synthetic Weather Years and Iteration Count
+Up to `min(200, iterations)` distinct synthetic weather years are generated (1 year when Vary = Assumptions only). Each year has 52 calendar-matched bootstrap weeks (8736 hours):
+- For each synthetic week index `k` from `0` to `51`, a random historical year is selected and a week index is drawn from `[k - 1, k, k + 1]` (wrapping at year ends).
+- Normalized weekly demand is scaled to `sys_avg_demand`, then rescaled so the synthetic year's mean demand matches exactly.
+- Default **Iterations = 1000** (editable 100–5000). Cost draws are applied across iterations; weather years are reused when iterations exceed the weather-year pool. This keeps phone runtimes to a few seconds while stabilizing percentiles.
 
-#### 3. Hour-by-Hour Dispatch
-Instead of utilizing bins, dispatch is solved chronologically for each of the 8736 hours `h` in the synthetic year:
-- **Available Wind Power**: `wind_gen[h] = W * cf_arr[h]` (for wind capacity `W`).
-- **Used Wind Power**: `used[h] = min(wind_gen[h], dem_arr[h])`.
-- **Gas Generation Required**: `gas_needed[h] = dem_arr[h] - used[h]`.
-- **Hourly Peak Residual Demand**: `residual[h] = dem_arr[h] - used[h]`.
+#### 3. Assumption Draws and Vary Modes
+Each iteration draws **one** coherent assumption set used across the full wind-capacity x-axis:
+- Every cost/finance assumption with a Min/Max (WACC, VoLL, wind/gas capex, lives, FOM/VOM, efficiency, gas price, carbon, CF uplift, demand growth) is drawn **uniformly** between Min and Max when assumptions vary.
+- `g_ef` (emissions factor) stays fixed (physical).
+- **Vary = Weather only**: resample weather; hold all assumptions at their central values.
+- **Vary = Assumptions only**: one weather year; resample assumptions each iteration.
+- **Vary = Both** (default): resample weather index and assumptions each iteration.
 
-#### 4. Cost Curve Calculations
-For each wind capacity increment `W` (from 0 to `sys_max_wind` GW in steps of 5 GW), the dispatch is solved across all 8736 hours for all 100 synthetic years. The annual costs are computed for each run. The 100 resulting system costs are sorted to determine:
-- **P10 Cost (10th percentile, index 9)**: The cost in high-wind/favorable years (cheaper).
-- **Median Cost (50th percentile, index 49)**: The median expected system cost.
-- **P90 Cost (90th percentile, index 89)**: The cost in low-wind/unfavorable years (more expensive).
-- **Monte Carlo MAX (100th percentile, index 99)**: The worst-case simulated year cost.
+#### 4. CF Uplift and Winter-Weighted Demand Growth
+Applied in hourly dispatch (Monte Carlo and tornado):
+- **Wind CF uplift (%)**: `cf' = min(1, cf * (1 + uplift/100))`. The deterministic histogram path applies the same uplift to bin midpoints (capped at 1).
+- **Demand growth (%)**: after average-demand scaling, add `extra[h] = (g/100) * sys_avg_demand * s_k` where week-of-year shape `s_k_raw = 1 + 0.5*cos(2π(k-2)/52)` (peaks mid-January) is mean-normalised so `mean(s_k)=1`.
 
-#### 5. Worst-Case Firm Capacity and Warnings
-For the user-selected `sys_wind_cap` (current installed wind), the peak residual demand (the maximum demand left for the gas backup fleet to cover in a single hour) is calculated for each of the 100 synthetic years:
-```
-max_residual_run = max_{h=0..8735} (dem_arr[h] - used[h])
-```
-These 100 values are sorted, and the maximum (index 99) represents the **Worst-Case Firm Capacity Needed**.
-- If the installed gas fleet capacity (`sys_gas_cap`) is less than this worst-case residual demand, a prominent warning is displayed:
-  `⚠️ Warning: Gas capacity (<gas_cap> GW) is below the worst-case peak residual demand of <max_residual> GW. Hours of unserved demand would occur!`
+#### 5. Hour-by-Hour Dispatch with VoLL
+For each hour:
+- `residual = demand - wind_used`
+- `gas = min(residual, gasCap)`
+- `unserved = residual - gas` (if positive)
+- Annual system cost adds `VoLL × unserved_MWh` on top of fixed/variable generation costs.
+Unserved energy (MWh/yr and hours/yr) is reported for the median and worst-case iterations. Worst-case firm capacity (max residual) and the gas-capacity warning are retained.
+
+#### 6. Dispatch/Cost Decoupling (Performance)
+Dispatch physics depends on weather, wind capacity, gas capacity, CF uplift, and demand growth — not on pure cost coefficients. The engine:
+- Precomputes synthetic weather years once.
+- Caches dispatch energy totals per weather year × wind capacity when uplift/growth equal the central values.
+- Re-dispatches only when an iteration's uplift/growth differ, then applies that iteration's costs (including VoLL) cheaply across the x-axis.
+
+#### 7. Percentiles and Always-Report Worst Case
+For each wind capacity on the chart, iteration costs are sorted to form:
+- **P10 / Median / P90 / P99** bands/lines
+- **MAX (worst case)**: the maximum of all iterations — **always reported** on the chart, in the summary, beside the tornado, and in the worked example. P99 is shown **in addition to** max (max depends on sample size; P99 is more stable).
+
+#### 8. Tornado Sensitivity
+At the current installed wind capacity, using the **selected year's real hourly series** (not the histogram): for each uncertain assumption, set it to Min then Max with all others at central, recompute system cost (p/kWh), and plot horizontal bars sorted by swing.
 
 ---
 
@@ -324,10 +352,12 @@ Analyzes system economics as wind capacity scales from 0 to `sys_max_wind` GW:
 - **Gas Utilisation (dashed orange line)**: The capacity factor of the gas fleet (%, right axis) under the deterministic selected year's model.
 - **Wind Share (dotted green line)**: The percentage of annual demand met by wind (%, right axis) under the deterministic selected year's model.
 - **Red Dotted Vertical Line**: Highlights the current selected wind capacity (`sys_wind_cap`).
-- **Monte Carlo Overlay**: If the stochastic simulation is run, three additional series appear:
-  - **MC Median (solid green line)**: The median system cost across the 100 simulated years.
-  - **P10–P90 Range (shaded green area)**: The statistical bounds showing where system cost falls in 80% of simulated weather years.
-  - **MC MAX (solid red line)**: Represents the cost in the worst-case simulated weather year (characterized by low wind and high demand).
+- **Monte Carlo Overlay**: If the stochastic simulation is run, additional series appear:
+  - **MC Median (solid green line)**: The median system cost across iterations.
+  - **P10–P90 Range (shaded green area)**: Where system cost falls in 80% of iterations.
+  - **MC P99 (dashed amber line)**: A high-tail percentile that is more stable than the sample maximum.
+  - **MC MAX / Worst Case (solid red line)**: The maximum cost among all iterations — always shown.
+- **Tornado Chart**: Placed below Chart B; no-zoom / touch-to-read like the other Plotly charts.
 
 ### Asset-Level LCOE vs. Utilisation Chart
 Plots the levelised cost of electricity (p/kWh) against utilization factor (5% to 95%):
@@ -444,21 +474,37 @@ This section explains the core design decisions built into the dashboard and the
 5. **Precomputed Historical GB Grid Data**:
    Actual GB power grid data from NESO and DUKES for the years 2012–2025 is precomputed and saved directly into the repository (`data/uk_data.json`) by a script rather than fetched live from APIs. This guarantees page speed, makes the application completely robust against remote API downtime, and provides an auditable, unchangeable historical record.
 6. **Weekly Block Bootstrapping**:
-   The Monte Carlo model simulates 100 synthetic years using whole-week (168-hour) blocks. Sampling whole weeks as unbroken blocks preserves the physical duration of wind calm spells and the chronological daily/weekly correlations between wind speeds and grid demand.
+   The Monte Carlo model builds synthetic years from whole-week (168-hour) blocks (up to 200 weather years, reused across iterations). Sampling whole weeks as unbroken blocks preserves the physical duration of wind calm spells and the chronological daily/weekly correlations between wind speeds and grid demand.
 7. **Weeks Drawn from All Historical Years**:
    Synthetic weeks are drawn from the pool of *all* available historical years (2012–2025), rather than just the selected dropdown year. This ensures that the simulation captures realistic year-to-year variation and weather risk, rather than simply reshuffling a single calendar year's events.
 8. **Seasonal, Calendar-Matched Bootstrap Blocks**:
    The block bootstrap is strictly seasonal: synthetic week `k` (where `k = 0..51`) is drawn at random only from historical weeks within a calendar-matched window of `[k - 1, k, k + 1]`. This ensures the simulation preserves seasonal characteristics, since both wind speeds and grid demand are significantly higher during winter than in summer.
 9. **Per-Year Demand Normalisation**:
    Each week's hourly demand is normalized relative to its source year's average demand (demand / sourceYearMean) before assembling the blocks. Since GB electricity demand fell by about 20% between 2012 (~35.7 GW average) and 2025 (~28 GW average), mixing raw-GW weeks from different eras would artificially inflate the worst-case peak demand. Testing showed that this fix reduced the worst-case peak residual from ~50 GW to ~44.46 GW (at 30 GW wind and 28.51 GW average).
-10. **Worst-Year Cost Line and Unserved Demand Warnings**:
-    The optimization chart (Chart B) plots a maximum/worst-year cost curve alongside the P10–P90 ranges, and outputs the worst-case firm capacity needed and unserved-demand warnings. Because "the lights must not go out," the power system must be designed for extreme, low-probability stress events (worst-case weather and peak demand), not just median or average conditions.
+10. **Worst-Case Cost Line and Unserved Demand Warnings**:
+    Chart B always plots the sample-maximum (worst-case) cost curve alongside P10–P90 and P99, and the summary reports worst-case firm capacity, unserved energy, and warnings. Because "the lights must not go out," the power system must be designed for extreme stress events, not just median conditions.
 11. **Fixed, Editable Random Seed**:
     The stochastic simulation uses a fixed, user-editable random seed (defaulting to `42`) driving a deterministic pseudo-random number generator (Mulberry32). This guarantees that simulation results are perfectly reproducible across different devices, allowing users to share and verify exact results.
 12. **Placeholder Cost Defaults**:
     The default cost inputs (e.g., £1400/kW wind capex, £800/kW gas capex) are illustrative placeholders rather than official, sourced statistical figures. This design is intended to prevent bias and encourage debating users to research, enter, and agree on their own shared cost assumptions.
 13. **Early-Year Data Caveat (Pre-2015)**:
     The documentation highlights an early-year data caveat for 2012–2013 where hourly capacity factors occasionally approach `98%`. This occurs because DUKES transmission capacity was recorded on Dec 31 of each year (understating active capacity earlier in the year) and NESO datasets occasionally count localized generation exceeding the DUKES baseline. Therefore, the years 2015 onwards provide the most reliable historical baseline.
+14. **Uniform Min/Max Assumption Uncertainty**:
+    Monte Carlo cost uncertainty uses independent uniform draws between user Min and Max for each assumption. This is deliberately simple (no correlations or custom distributions) so reviewers can agree ranges quickly; placeholders are labelled as such.
+15. **Dispatch/Cost Decoupling**:
+    Energy dispatch is computed from weather and physics-like inputs, then costs (including VoLL) are applied to stored energy totals. This keeps 1000-iteration runs responsive on phones.
+16. **Default 1000 Iterations with Weather Reuse**:
+    With more uncertain inputs, 100 iterations under-samples the tails. The default is 1000 iterations; up to 200 synthetic weather years are reused across cost draws when needed.
+17. **P99 Alongside Always-Reported Worst Case**:
+    The chart and summaries always include the sample maximum (worst case). P99 is added because the raw max moves with iteration count; both are shown, never P99 instead of max.
+18. **Value of Lost Load (VoLL)**:
+    When residual demand exceeds gas capacity, unserved energy is charged at VoLL and reported (median and worst-case MWh/yr and hours/yr), while retaining the firm-capacity warning.
+19. **Tornado at Selected-Year Hourly Dispatch**:
+    One-at-a-time Min/Max swings at the current wind capacity use the selected historical year's real hourly data, so sensitivity reflects chronology rather than the independence histogram.
+20. **Wind CF Uplift**:
+    A simple multiplicative uplift (capped at 1.0) represents newer/offshore turbines without rebuilding the historical CF series.
+21. **Winter-Weighted Demand Growth**:
+    Extra demand from heat pumps/EVs uses a cosine week-of-year shape peaking in mid-January and normalised to mean 1, applied after average-demand scaling.
 
 ---
 
@@ -517,14 +563,27 @@ Loading the 2022 historical grid profile into the 144-state deterministic model 
 - **Optimal Wind Capacity**: `46 GW` (minimizing system cost to `8.05 p/kWh` under 2022 wind/demand profile)
 - **Peak Demand**: `41.78 GW`. (No warning is triggered because `sys_gas_cap (45 GW) > peak_demand (41.78 GW)`).
 
-### 4. Stochastic Monte Carlo Simulation (Year: 2022, Wind: 30 GW, Gas Backup: 45 GW, Average Demand: 28.51 GW)
-Running 100 stochastic weather years based on the seasonal weekly block bootstrap with seed `42`:
-- **P10 System Cost**: `8.25 p/kWh` (Favorable, windy years)
-- **Median System Cost**: `8.40 p/kWh`
-- **P90 System Cost**: `8.56 p/kWh`
-- **MAX System Cost (Worst Year)**: `8.65 p/kWh`
-- **Worst-Case Firm Capacity Needed**: `44.46 GW`
-- **Unserved Demand Warning Status**: Since the worst-case peak residual demand is `44.46 GW` and the installed gas capacity is `45.0 GW`, no warning is displayed (gas capacity is sufficient to cover the worst-case simulated hour).
+### 4. Stochastic Monte Carlo Simulation (defaults on page, seed 42, Iterations 1000, Wind 30 GW)
+Numbers below were read from a headless run of the page after load (2022 histograms / 28.51 GW average demand, gas 45 GW) with placeholder Min/Max ranges.
+
+#### Vary = Both (200 weather years × assumption draws) — ~1.2 s
+- **P10 / Median / P90 / P99 / Worst-case Max**: `7.49` / `9.68` / `12.08` / `14.81` / `17.80` p/kWh
+- **Gas utilisation range**: `35.3% – 60.5%`
+- **Unserved energy**: median `24,748 MWh/yr` (`20` h/yr); worst case `984,792 MWh/yr` (`304` h/yr)
+- **Worst-case firm capacity needed**: `56.4 GW` (warning vs 45 GW gas)
+
+#### Vary = Weather only — ~0.2 s
+- **P10 / Median / P90 / P99 / Worst-case Max**: `8.25` / `8.38` / `8.54` / `8.65` / `8.69` p/kWh
+- **Unserved energy**: median and worst case `0` (central demand growth / CF uplift are 0; gas covers residuals)
+- **Worst-case firm capacity needed**: `44.5 GW`
+
+#### Vary = Assumptions only — ~1.0 s
+- **P10 / Median / P90 / P99 / Worst-case Max**: `7.33` / `9.23` / `11.16` / `12.66` / `13.43` p/kWh
+- **Unserved energy**: median `5,308 MWh/yr` (`6` h/yr); worst case `317,614 MWh/yr` (`121` h/yr)
+- **Worst-case firm capacity needed**: `53.5 GW`
+
+#### Tornado (2022 hourly at 30 GW; central base ≈ 8.27 p/kWh)
+Top three drivers by swing: **Demand growth** (`4.66` p/kWh), **Gas price** (`3.91` p/kWh), **Carbon price** (`1.48` p/kWh). The tornado is a local sensitivity view; planning still quotes the MC worst-case max.
 
 ---
 
@@ -544,5 +603,5 @@ If you would like to improve the model or change its assumptions:
 5. If updating historical data processing:
    - Edit the pipeline script in `scripts/build_data.py`.
    - Run the script with `python3 scripts/build_data.py` to regenerate `data/uk_data.json`.
-6. Test your changes locally by opening `index.html` in any web browser and checking the browser's developer console for errors.
+6. Test your changes locally by opening `index.html` in any web browser and checking the browser's developer console for errors. Optional headless check: `npx playwright install chromium && node scripts/headless_mc_test.mjs` (requires a one-off Playwright install).
 7. Commit your changes with descriptive commit messages, push them to your fork, and submit a Pull Request (PR) against the `main` branch.
