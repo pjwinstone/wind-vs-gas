@@ -391,7 +391,7 @@
 
 
 <script>
-const APP_VERSION = "1.9.3";
+const APP_VERSION = "1.9.4";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -1770,6 +1770,26 @@ function drawSwingChart(v) {
   }, PLOTLY_CONFIG);
 }
 
+function mcCostRangeAtWind(windCap) {
+  if (!mcResults || !mcResults.x_points || !mcResults.max_line || !mcResults.min_line) return null;
+  const idx = nearestSwingIndex(mcResults.x_points, windCap);
+  const lo = mcResults.min_line[idx];
+  const hi = mcResults.max_line[idx];
+  if (lo == null || hi == null || !isFinite(lo) || !isFinite(hi)) return null;
+  return { min: lo, max: hi };
+}
+
+function figure3TitleText(windCap, baseCost) {
+  let title = `Figure 3: How much each assumption moves the yearly cost, at ${windCap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour`;
+  const range = mcCostRangeAtWind(windCap);
+  if (range) {
+    title += `; possible range ${range.min.toFixed(2)} to ${range.max.toFixed(2)}.`;
+  } else {
+    title += '.';
+  }
+  return title;
+}
+
 function runTornado(v) {
   const chartEl = el('sys_tornado_chart');
   let baseCost, rows, year;
@@ -1918,7 +1938,7 @@ function runTornado(v) {
       showlegend: false
     }], {
       autosize: true,
-      title: { text: wrapChartTitle(`Figure 3: How much each assumption moves the yearly cost, at ${v.sys_wind_cap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour.`), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
+      title: { text: wrapChartTitle(figure3TitleText(v.sys_wind_cap, baseCost)), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
       margin: {
         t: isNarrowChart() ? 72 : 48,
         r: chartWidth() < 420 ? 14 : 16,
@@ -2159,6 +2179,7 @@ async function runStochasticSimulation(myGen) {
     const sortedOcgtCap = Array.from(W_ocgt_cap[W]).sort(function(a, b) { return a - b; });
     const sortedImpliedVoll = Array.from(W_implied_voll[W]).sort(function(a, b) { return a - b; });
     return {
+      min: sortedCosts[0],
       p10: getPercentile(sortedCosts, 0.10),
       median: getPercentile(sortedCosts, 0.50),
       p90: getPercentile(sortedCosts, 0.90),
@@ -2184,10 +2205,11 @@ async function runStochasticSimulation(myGen) {
     };
   }
 
-  const med_line = [], p10_line = [], p90_line = [], p99_line = [], max_line = [];
+  const med_line = [], p10_line = [], p90_line = [], p99_line = [], max_line = [], min_line = [];
   const summaries_by_wind = [];
   x_points.forEach(function(W) {
     const sorted = Array.from(W_costs[W]).sort(function(a, b) { return a - b; });
+    min_line.push(sorted[0]);
     p10_line.push(getPercentile(sorted, 0.10));
     med_line.push(getPercentile(sorted, 0.50));
     p90_line.push(getPercentile(sorted, 0.90));
@@ -2206,7 +2228,7 @@ async function runStochasticSimulation(myGen) {
     iterations: v.iterations,
     vary_mode: v.vary_mode,
     x_points: x_points,
-    med_line: med_line, p10_line: p10_line, p90_line: p90_line, p99_line: p99_line, max_line: max_line,
+    med_line: med_line, p10_line: p10_line, p90_line: p90_line, p99_line: p99_line, max_line: max_line, min_line: min_line,
     summaries_by_wind: summaries_by_wind,
     energy_by_wind: energy_by_wind,
     summary: summaries_by_wind[selIdx]
@@ -2630,7 +2652,7 @@ function draw() {
     const varyLabel = mcResults.vary_mode === 'Weather only' ? 'weather only' : mcResults.vary_mode === 'Assumptions only' ? 'assumptions only' : 'weather and assumptions';
     summaryText += `<br><div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd; font-size: 0.85rem;">` +
       `<b>Random simulation (${mcResults.iterations} simulated years, changing ${varyLabel}, using ${mcResults.N_weather} weather years):</b><br>` +
-      `• Yearly cost: simulation median <b>${s.median.toFixed(2)} pence per kilowatt-hour</b> (${infoTerm('pct', '10th to 90th percentile')}: ${s.p10.toFixed(2)} to ${s.p90.toFixed(2)}; ${infoTerm('p99', '99th percentile')}: ${s.p99.toFixed(2)}; simulation worst case: <span style="color: #e53e3e; font-weight: bold;">${s.max.toFixed(2)} pence per kilowatt-hour</span>)<br>` +
+      `• Yearly cost: simulation median <b>${s.median.toFixed(2)} pence per kilowatt-hour</b> (${infoTerm('pct', '10th to 90th percentile')}: ${s.p10.toFixed(2)} to ${s.p90.toFixed(2)}; ${infoTerm('p99', '99th percentile')}: ${s.p99.toFixed(2)}; possible minimum: ${s.min.toFixed(2)}; simulation worst case: <span style="color: #e53e3e; font-weight: bold;">${s.max.toFixed(2)} pence per kilowatt-hour</span>)<br>` +
       `• How fully the gas plants ran: <b>${s.gas_min.toFixed(1)}% to ${s.gas_max.toFixed(1)}%</b><br>` +
       `• Wind that could not be used: <b>${s.curt_min.toFixed(1)}% to ${s.curt_max.toFixed(1)}%</b><br>` +
       `• Demand that could not be met: simulation median <b>${s.unserved_mwh_median.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_median.toFixed(0)} hours); worst case <b>${s.unserved_mwh_max.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_max.toFixed(0)} hours)<br>` +
@@ -2950,7 +2972,7 @@ function applyWindCapacityView(rawValue) {
         const varyLabel = mcResults.vary_mode === 'Weather only' ? 'weather only' : mcResults.vary_mode === 'Assumptions only' ? 'assumptions only' : 'weather and assumptions';
         summaryText += `<br><div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd; font-size: 0.85rem;">` +
           `<b>Random simulation (${mcResults.iterations} simulated years, changing ${varyLabel}, using ${mcResults.N_weather} weather years):</b><br>` +
-          `• Yearly cost: simulation median <b>${s.median.toFixed(2)} pence per kilowatt-hour</b> (${infoTerm('pct', '10th to 90th percentile')}: ${s.p10.toFixed(2)} to ${s.p90.toFixed(2)}; ${infoTerm('p99', '99th percentile')}: ${s.p99.toFixed(2)}; simulation worst case: <span style="color: #e53e3e; font-weight: bold;">${s.max.toFixed(2)} pence per kilowatt-hour</span>)<br>` +
+          `• Yearly cost: simulation median <b>${s.median.toFixed(2)} pence per kilowatt-hour</b> (${infoTerm('pct', '10th to 90th percentile')}: ${s.p10.toFixed(2)} to ${s.p90.toFixed(2)}; ${infoTerm('p99', '99th percentile')}: ${s.p99.toFixed(2)}; possible minimum: ${s.min.toFixed(2)}; simulation worst case: <span style="color: #e53e3e; font-weight: bold;">${s.max.toFixed(2)} pence per kilowatt-hour</span>)<br>` +
           `• How fully the gas plants ran: <b>${s.gas_min.toFixed(1)}% to ${s.gas_max.toFixed(1)}%</b><br>` +
           `• Wind that could not be used: <b>${s.curt_min.toFixed(1)}% to ${s.curt_max.toFixed(1)}%</b><br>` +
           `• Demand that could not be met: simulation median <b>${s.unserved_mwh_median.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_median.toFixed(0)} hours); worst case <b>${s.unserved_mwh_max.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_max.toFixed(0)} hours)<br>` +
