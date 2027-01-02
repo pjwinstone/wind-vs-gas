@@ -178,19 +178,19 @@
 <div id="tab_main" class="tab-panel" role="tabpanel">
   <div id="sys_cost_chart" class="chart-box"></div>
   <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="pct">10th to 90th percentile range</button>; <button type="button" class="hint-term" data-help="p99">99th percentile</button>.</div>
+  <div id="sys_energy_chart" class="chart-box"></div>
+  <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="ccgt">combined-cycle gas turbine</button> backup; <button type="button" class="hint-term" data-help="ocgt">open-cycle gas turbine</button> backup.</div>
   <div class="wind-cap-control" id="wind_cap_control">
     <div class="wind-cap-label">
-      <button type="button" class="hint-term" data-help="sys_wind_cap">Wind capacity for Figures 2 to 4 and the summary</button>
+      <button type="button" class="hint-term" data-help="sys_wind_cap">Wind capacity for Figures 2 and 3 and the summary</button>
       <span class="note" style="margin:0;">(gigawatts)</span>
     </div>
     <div class="wind-cap-inputs">
       <input id="sys_wind_cap_slider" type="range" min="0" max="100" step="5" value="30" aria-label="Wind capacity slider">
       <input id="sys_wind_cap" type="number" min="0" step="5" value="30" aria-label="Wind capacity in gigawatts">
     </div>
-    <p class="note" style="margin:8px 0 0;">Snaps to the wind steps already computed for the charts (usually every 5 gigawatts). Moving this control updates Figures 1 to 4 and the summary at once; it does not re-run the simulation.</p>
+    <p class="note" style="margin:8px 0 0;">Snaps to the wind steps already computed for the charts (usually every 5 gigawatts). This control sits above Figure 3. Moving it updates Figures 2 and 3 and the summary at once, and moves the red dotted markers on Figures 1 and 4 so they line up; it does not re-run the simulation.</p>
   </div>
-  <div id="sys_energy_chart" class="chart-box"></div>
-  <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="ccgt">combined-cycle gas turbine</button> backup; <button type="button" class="hint-term" data-help="ocgt">open-cycle gas turbine</button> backup.</div>
   <div id="sys_tornado_chart" class="chart-box" style="display: none;"></div>
   <div id="sys_swing_chart" class="chart-box" style="display: none;"></div>
   <div id="sys_summary"></div>
@@ -241,7 +241,7 @@
   </fieldset>
 
   <h2>Assumptions</h2>
-  <p class="note">Each assumption appears once, with a fixed reference number (P1, P2, …) in table order. The same P number prefixes the name on Figures 3 and 4, in the summary, and in the help text. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Wind capacity for Figures 2 to 4 sits above Figure 2 as a view control, not in this table.</p>
+  <p class="note">Each assumption appears once, with a fixed reference number (P1, P2, …) in table order. The same P number prefixes the name on Figures 3 and 4, in the summary, and in the help text. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Wind capacity for Figures 2 and 3 sits above Figure 3 as a view control, not in this table.</p>
   <div class="param-scroll">
     <table class="param-table">
       <thead>
@@ -371,7 +371,7 @@
 
 
 <script>
-const APP_VERSION = "1.9.1";
+const APP_VERSION = "1.9.2";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -1495,7 +1495,7 @@ function drawSwingChart(v) {
     };
   });
   const narrow = chartWidth() < 420;
-  Plotly.react('sys_swing_chart', traces, {
+  return Plotly.react('sys_swing_chart', traces, {
     autosize: true,
     title: {
       text: wrapChartTitle('Figure 4: How much each assumption moves the cost at different amounts of wind'),
@@ -1528,15 +1528,7 @@ function drawSwingChart(v) {
       entrywidthmode: 'fraction',
       traceorder: 'normal'
     }),
-    shapes: [{
-      type: 'line',
-      x0: v.sys_wind_cap,
-      x1: v.sys_wind_cap,
-      yref: 'paper',
-      y0: 0,
-      y1: 1,
-      line: { dash: 'dot', color: '#e53e3e', width: 1.5 }
-    }],
+    shapes: [windMarkerShape(v.sys_wind_cap)],
     hovermode: 'x unified',
     dragmode: false
   }, PLOTLY_CONFIG);
@@ -2036,23 +2028,32 @@ function drawEnergyChart(res) {
   Plotly.react('sys_energy_chart', tracesA, layoutA, PLOTLY_CONFIG);
 }
 
+function windMarkerShape(W) {
+  return {
+    type: 'line',
+    x0: W,
+    x1: W,
+    yref: 'paper',
+    y0: 0,
+    y1: 1,
+    line: { dash: 'dot', color: '#e53e3e', width: 1.5 }
+  };
+}
+
 function updateWindMarkers(W) {
   ['sys_cost_chart', 'sys_swing_chart'].forEach(function(id) {
     const node = el(id);
     if (!node || node.style.display === 'none') return;
     try {
-      Plotly.relayout(node, {
-        shapes: [{
-          type: 'line',
-          x0: W,
-          x1: W,
-          yref: 'paper',
-          y0: 0,
-          y1: 1,
-          line: { dash: 'dot', color: '#e53e3e', width: 1.5 }
-        }]
-      });
-    } catch (e) {}
+      // Prefer in-place shape edits so a concurrent Plotly.react cannot leave a stale marker.
+      if (node.layout && node.layout.shapes && node.layout.shapes.length) {
+        Plotly.relayout(node, { 'shapes[0].x0': W, 'shapes[0].x1': W });
+      } else {
+        Plotly.relayout(node, { shapes: [windMarkerShape(W)] });
+      }
+    } catch (e) {
+      try { Plotly.relayout(node, { shapes: [windMarkerShape(W)] }); } catch (e2) {}
+    }
   });
 }
 
@@ -2576,8 +2577,15 @@ function applyWindCapacityView(rawValue) {
     const stored = energyAtWind(v.sys_wind_cap);
     if (stored) drawEnergyChart(stored);
     const tornado = runTornado(v);
-    drawSwingChart(v);
+    // Redraw Figure 4 (marker + which lines are shown as top-six). Re-assert both
+    // red markers after Plotly.react settles so Figure 1 and Figure 4 stay lined up.
+    const swingDone = drawSwingChart(v);
     updateWindMarkers(v.sys_wind_cap);
+    Promise.resolve(swingDone).then(function() {
+      updateWindMarkers(v.sys_wind_cap);
+    }).catch(function() {
+      updateWindMarkers(v.sys_wind_cap);
+    });
 
     // Rebuild summary using stored step results; keep last optimal wind from full draw.
     const res_current = stored || energyAtWind(v.sys_wind_cap);
@@ -2705,7 +2713,7 @@ if (el('reset_top')) el('reset_top').onclick = () => { resetToDefaults(); };
 const HELP = {
   sys_avg_demand: 'Average electricity demand is the typical power the country uses across the year. It matters because higher demand means more gas, and a greater chance that supply falls short. Choosing a real year sets this to that year’s average. The usual range is about 26 to 31 gigawatts.',
   g_demand: 'Demand growth (weighted towards winter) raises electricity use, with a bigger rise in winter. Higher growth raises the busiest hours and the gas backup needed to keep the lights on. The usual value is zero, because the chosen year already sets demand.',
-  sys_wind_cap: 'Wind capacity for Figures 2 to 4 and the summary sits above Figure 2 as a slider and number box. It sets the red dotted marker on Figure 1 and Figure 4 and the wind level used for Figure 2, Figure 3, Figure 4 and the summary numbers. It snaps to the wind steps already computed (usually every 5 gigawatts). Changing it updates those views at once from stored results and does not re-run the simulation or show the mismatch warning. The Figure 1 curves themselves still sweep all wind capacities up to the chart maximum. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
+  sys_wind_cap: 'Wind capacity for Figures 2 and 3 and the summary sits above Figure 3 as a slider and number box. It sets the wind level used for Figure 2, Figure 3 and the summary numbers, and moves the red dotted markers on Figure 1 and Figure 4 so they line up with that choice. Figure 4’s curves themselves do not depend on this control. It snaps to the wind steps already computed (usually every 5 gigawatts). Changing it updates those views at once from stored results and does not re-run the simulation or show the mismatch warning. The Figure 1 curves themselves still sweep all wind capacities up to the chart maximum. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
   wacc: 'The weighted average cost of capital is the blended interest rate that investors and lenders require. It sets how much every pound of capital cost adds to each year’s bill, through the capital recovery factor. A higher rate therefore hits capital-heavy wind harder than fuel-heavy gas. The usual value of 7 percent is an illustrative placeholder.',
   voll: 'The value of lost load is the cost charged when demand cannot be met, for each megawatt-hour that goes unserved. It makes a shortage show up in the yearly cost. The usual £17,000 per megawatt-hour follows the London Economics 2013 study used when Great Britain set its reliability rules.',
   w_capex: 'Wind capital cost is what it costs to build the wind farm, per kilowatt, before interest. It is spread over the working life and is usually the largest part of wind cost. The usual £1,400 per kilowatt is an illustrative placeholder.',
