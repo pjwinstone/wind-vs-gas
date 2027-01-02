@@ -1,5 +1,5 @@
 /**
- * Startup / hash / layout checks for v1.9.1.
+ * Startup / hash / layout checks for v1.9.2.
  * Usage: node scripts/test_startup_hash.mjs
  */
 import { chromium } from 'playwright';
@@ -117,7 +117,7 @@ async function newPage(viewport) {
 // 3) Same-version hash with one changed input → auto-run once, then no mismatch
 {
   const page = await newPage({ width: 390, height: 844 });
-  await page.goto(base + '#v=1.9.1&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
+  await page.goto(base + '#v=1.9.2&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
   const snap = await waitForReady(page, { expectMismatch: false, waitForSim: true });
   if (snap.wacc !== '8') throw new Error('Expected wacc=8 from same-version hash, got ' + snap.wacc);
   // Missing params should default; wacc stays 8
@@ -165,31 +165,68 @@ async function newPage(viewport) {
   if (after.mismatch) throw new Error('Wind scrub should not show mismatch warning');
   if (!/60 gigawatts/.test(after.summary)) throw new Error('Summary did not update to 60 GW: ' + after.summary);
   if (!after.hasP15) throw new Error('Expected P15 labels on page');
+  // Figure 1 and Figure 4 red markers must track the scrubbed wind capacity.
+  await page.waitForTimeout(400);
+  const markers = await page.evaluate(() => {
+    function shapeX(id) {
+      const gd = document.getElementById(id);
+      const sh = gd && gd.layout && gd.layout.shapes && gd.layout.shapes[0];
+      return sh ? Number(sh.x0) : null;
+    }
+    return { cost: shapeX('sys_cost_chart'), swing: shapeX('sys_swing_chart') };
+  });
+  if (markers.cost !== 60 || markers.swing !== 60) {
+    throw new Error('Expected Figure 1 and Figure 4 markers at 60 GW: ' + JSON.stringify(markers));
+  }
   await page.evaluate(() => {
     document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(outDir, 'v191-wind-slider-390.png'), fullPage: false });
-  results.push({ case: 'wind-scrub-no-mismatch', ok: true, before, after });
+  await page.screenshot({ path: join(outDir, 'v192-wind-slider-390.png'), fullPage: false });
+  results.push({ case: 'wind-scrub-no-mismatch', ok: true, before, after, markers });
   await page.close();
 }
 
-// 5) Layout at 390: menubar styles + charts (Figures 3 and 4)
+// 5) Layout at 390: menubar styles + charts, wind control above Figure 3
 {
   const page = await newPage({ width: 390, height: 1200 });
   await page.goto(base, { waitUntil: 'networkidle' });
   await waitForReady(page, { expectMismatch: false });
+  const order = await page.evaluate(() => {
+    const ids = ['sys_energy_chart', 'wind_cap_control', 'sys_tornado_chart', 'sys_swing_chart'];
+    const nodes = ids.map(id => document.getElementById(id));
+    if (nodes.some(n => !n)) return { ok: false, reason: 'missing node' };
+    const tops = nodes.map(n => n.getBoundingClientRect().top + window.scrollY);
+    for (let i = 1; i < tops.length; i++) {
+      if (!(tops[i] > tops[i - 1])) return { ok: false, tops, ids };
+    }
+    const controlNext = nodes[1].nextElementSibling && nodes[1].nextElementSibling.id;
+    const label = (document.querySelector('#wind_cap_control .hint-term') || {}).textContent || '';
+    return {
+      ok: controlNext === 'sys_tornado_chart' && /Figures 2 and 3/.test(label),
+      tops,
+      ids,
+      controlNext,
+      label
+    };
+  });
+  if (!order.ok) throw new Error('Expected wind control directly above Figure 3: ' + JSON.stringify(order));
   // Scroll to figure 2 / tornado
   await page.evaluate(() => {
     document.getElementById('sys_energy_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v191-figure2-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v192-figure2-390.png'), fullPage: false });
+  await page.evaluate(() => {
+    document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v192-wind-above-fig3-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v191-figure3-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v192-figure3-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_swing_chart').scrollIntoView({ block: 'start' });
   });
@@ -199,10 +236,10 @@ async function newPage(viewport) {
     return !!(n && n.style.display !== 'none' && n.clientWidth > 0);
   });
   if (!swingVisible) throw new Error('Expected Figure 4 swing chart to be visible at 390px');
-  await page.screenshot({ path: join(outDir, 'v191-figure4-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v192-figure4-390.png'), fullPage: false });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: join(outDir, 'v191-menubar-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v192-menubar-390.png'), fullPage: false });
 
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
@@ -229,21 +266,39 @@ async function newPage(viewport) {
   if (styles.runBg === styles.tabBg) throw new Error('Run button and tab look the same: ' + JSON.stringify(styles));
   if (parseFloat(styles.actionsBorder) < 1) throw new Error('Missing divider under actions');
   if (!styles.energyOverflow || !styles.tornadoOverflow) throw new Error('Chart overflows viewport: ' + JSON.stringify(styles));
-  results.push({ case: 'layout-390', ok: true, styles });
+  results.push({ case: 'layout-390', ok: true, styles, order });
   await page.close();
 }
 
-// 6) Layout at 1024: Figure 4 two-column legend
+// 6) Layout at 1024: wind control above Figure 3 + Figure 4 marker / two-column legend
 {
   const page = await newPage({ width: 1024, height: 1200 });
   await page.goto(base, { waitUntil: 'networkidle' });
   await waitForReady(page, { expectMismatch: false });
   await page.evaluate(() => {
+    document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v192-wind-above-fig3-1024.png'), fullPage: false });
+  await page.fill('#sys_wind_cap', '45');
+  await page.waitForTimeout(500);
+  const markers1024 = await page.evaluate(() => {
+    function shapeX(id) {
+      const gd = document.getElementById(id);
+      const sh = gd && gd.layout && gd.layout.shapes && gd.layout.shapes[0];
+      return sh ? Number(sh.x0) : null;
+    }
+    return { cost: shapeX('sys_cost_chart'), swing: shapeX('sys_swing_chart'), wind: document.getElementById('sys_wind_cap').value };
+  });
+  if (markers1024.wind !== '45' || markers1024.cost !== 45 || markers1024.swing !== 45) {
+    throw new Error('Expected markers at 45 GW on 1024 layout: ' + JSON.stringify(markers1024));
+  }
+  await page.evaluate(() => {
     document.getElementById('sys_swing_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v191-figure4-1024.png'), fullPage: false });
-  results.push({ case: 'layout-1024-figure4', ok: true });
+  await page.screenshot({ path: join(outDir, 'v192-figure4-1024.png'), fullPage: false });
+  results.push({ case: 'layout-1024-figure4', ok: true, markers1024 });
   await page.close();
 }
 
@@ -252,7 +307,7 @@ async function newPage(viewport) {
   const page = await newPage({ width: 768, height: 1024 });
   await page.goto(base, { waitUntil: 'networkidle' });
   await waitForReady(page, { expectMismatch: false });
-  await page.screenshot({ path: join(outDir, 'v191-menubar-768.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v192-menubar-768.png'), fullPage: false });
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
     const tab = document.getElementById('tab_btn_main');
