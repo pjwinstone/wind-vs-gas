@@ -1,6 +1,6 @@
 # Wind vs Gas: Power Generation System Analysis & Levelised Cost
 
-**Current version: 1.6 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
+**Current version: 1.7 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
 
 This interactive, self-contained dashboard compares the generation costs of electricity in the United Kingdom under different wind and gas (Combined Cycle Gas Turbine, or CCGT) scenarios. It provides a single-point Levelised Cost of Electricity (LCOE) comparison as well as system-wide annual simulations. The system-wide models simulate the integration of variable wind generation and electricity demand across a full year, utilizing both a 144-state deterministic frequency distribution (histogram) model and a stochastic Monte Carlo simulation (default 1000 iterations) that can vary weather years and/or cost assumptions.
 
@@ -19,6 +19,8 @@ The live application is hosted at [https://pjwinstone.github.io/wind-vs-gas/](ht
    - [Gas Fuel and Carbon Running Costs](#gas-fuel-and-carbon-running-costs)
    - [Unit Conversion (pence/kWh vs £/MWh)](#unit-conversion-pencekwh-vs-mwh)
    - [144-State Deterministic Dispatch Model](#144-state-deterministic-dispatch-model)
+   - [Auto-sized Gas Backup (Reliability Standard)](#auto-sized-gas-backup-reliability-standard)
+   - [Implied VoLL](#implied-voll)
    - [Stochastic Monte Carlo Simulation](#stochastic-monte-carlo-simulation)
 5. [Charts & Visualizations Guide](#5-charts--visualizations-guide)
 6. [Historical UK Grid Data Pipeline](#6-historical-uk-grid-data-pipeline)
@@ -56,7 +58,7 @@ The dashboard is divided into two primary logical sections:
 This section analyzes how wind and gas behave together in a power system over a 365-day period.
 - **Sidebar Controls**:
   - **Load Historical UK Year**: A dropdown to load actual hourly UK grid patterns (years 2012–2025) into the wind and demand distributions, or select "Custom (sliders)".
-  - **System Parameters**: Inputs to define the average power demand, gas fleet backup capacity, currently installed wind capacity, and the maximum wind capacity shown on the optimization chart.
+  - **System Parameters**: Average demand, fixed gas backup capacity (used when auto-size is off), **Auto-size gas backup to reliability standard** (on by default) with **Reliability standard (hours/yr)** (default 3), installed wind capacity, max wind for the chart, and demand growth.
   - **Stochastic Simulation**: Random seed, iteration count (100–5000, default 1000), Vary mode (Weather only / Assumptions only / Both), and **Run simulated years**.
   - **Uncertainty ranges**: Collapsible Min/Max fields for Monte Carlo cost/finance draws (placeholders), plus VoLL, wind CF uplift, and demand growth ranges.
   - **Histogram Sliders (relative hours)**: An interactive table featuring 24 sliders (12 for wind capacity factor, 12 for demand index levels) representing relative hours spent in each bin. Normalised percentages are updated dynamically. Adjusting any slider automatically changes the dataset year selection to "Custom (sliders)".
@@ -65,7 +67,7 @@ This section analyzes how wind and gas behave together in a power system over a 
   - **Annual Energy Breakdown (Chart A)**: A stacked bar chart comparing the total annual demand against actual dispatched system energy (Wind Used, Gas Backup, and Curtailed/Wasted Wind) under the current installed wind capacity.
   - **System Cost vs. Wind Capacity (Chart B)**: A continuous line chart showing how system-wide electricity cost (left y-axis) and gas fleet utilization/wind share (right y-axis) change as installed wind capacity scales from 0 GW to the user-specified maximum. It overlays the deterministic cost curves and, if simulated, the stochastic Monte Carlo median, P10–P90 range, P99, and worst-case (maximum) cost curves.
   - **Tornado sensitivity**: Horizontal bars at the current wind capacity showing the swing in system cost when each uncertain assumption is moved to its Min and Max (others held at central), using the selected year's real hourly dispatch.
-  - **System Summary & Warnings**: A textual output highlighting the exact share of demand met by wind, wind curtailment, gas backup utilization, overall system cost, peak demand, and optimal wind capacity. It outputs a prominent warning if the gas backup capacity is insufficient to meet peak or worst-case residual demand.
+  - **System Summary & Warnings**: Share of demand met by wind, curtailment, gas utilisation, system cost, peak demand, optimal wind, auto-sized gas capacity (when the switch is on), input vs implied VoLL, and Monte Carlo percentiles. The fixed-capacity insufficiency warning appears only when auto-size is off.
 
 ### Section 2: Single Point Analysis (LCOE against Utilisation)
 A traditional asset-level LCOE comparison.
@@ -103,13 +105,15 @@ The following table details every input element in the dashboard's user interfac
 | **Max utilisation** | `x_max` | Chart | % | `95` | Right bound of the x-axis for the asset-level LCOE chart. |
 | **Max y-axis** | `y_max` | Chart | p/kWh | `0` | Upper limit of the asset LCOE y-axis. A value of `0` enables automatic scaling. |
 | **Average demand** | `sys_avg_demand` | System Parameters | GW | `30` | Target system average electricity power demand. |
-| **Gas backup capacity** | `sys_gas_cap` | System Parameters | GW | `45` | Total installed capacity of the dispatchable backup gas fleet. |
+| **Gas backup capacity** | `sys_gas_cap` | System Parameters | GW | `45` | Fixed installed capacity of the dispatchable backup gas fleet. Ignored (greyed out) when auto-size is on. |
+| **Auto-size gas backup** | `auto_gas` | System Parameters | 0/1 | `1` (on) | When on, each scenario run chooses the smallest gas capacity that meets the reliability standard (hours/yr with residual demand above gas capacity). Encoded in the Copy-link URL. |
+| **Reliability standard** | `reliability_hours` | System Parameters | hours/yr | `3` | Target loss-of-load hours per year used for auto-sizing and for the implied-VoLL calculation (GB Capacity Market standard). |
 | **Installed wind capacity** | `sys_wind_cap` | System Parameters | GW | `30` | Currently installed wind capacity evaluated in the Chart A annual energy breakdown. |
 | **Max wind capacity for chart** | `sys_max_wind` | System Parameters | GW | `100` | The rightmost limit of the wind capacity axis on the system optimization curve (Chart B). |
 | **Random seed** | `random_seed` | Stochastic Simulation | Integer | `42` | The seed for the deterministic pseudo-random generator, ensuring reproducible Monte Carlo runs. |
 | **Iterations** | `iterations` | Stochastic Simulation | Integer | `1000` | Number of Monte Carlo iterations (allowed range 100–5000). |
 | **Vary** | `vary_mode` | Stochastic Simulation | Enum | `Both` | `Weather only`, `Assumptions only`, or `Both` — which uncertainty sources are sampled. |
-| **Value of lost load (VoLL)** | `voll` | Finance | £/MWh | `17000` | Placeholder central VoLL charged on unserved energy when residual demand exceeds gas capacity. |
+| **Value of lost load (VoLL)** | `voll` | Finance | £/MWh | `17000` | Central VoLL charged on unserved energy when residual demand exceeds gas capacity. Default matches the GB EMR reliability-standard methodology (~£17,000/MWh from the London Economics 2013 study). |
 | **VoLL Min / Max** | `voll_min`, `voll_max` | Uncertainty ranges | £/MWh | `6000` / `30000` | Placeholder Monte Carlo range for VoLL (uniform draw). |
 | **Wind CF uplift** | `w_cf_uplift` | Wind | % | `0` | Placeholder uplift for newer/offshore turbines; applied multiplicatively to CF and capped at 100%. |
 | **Wind CF uplift Min / Max** | `w_cf_uplift_min`, `w_cf_uplift_max` | Uncertainty ranges | % | `0` / `20` | Placeholder Monte Carlo range for CF uplift. |
@@ -255,8 +259,9 @@ Total Annual Gas Generation (MWh) = sum_{i,j} ((D_levels[j] - min(W * CF_i, D_le
   ```
 - **Gas Backup Fleet Utilisation (%)**: The equivalent capacity factor of the dispatchable gas fleet:
   ```
-  gas_utilisation = Gas_Generation_MWh / (sys_gas_cap * 8760 * 1000) * 100
+  gas_utilisation = Gas_Generation_MWh / (gasCap * 8760 * 1000) * 100
   ```
+  where `gasCap` is the fixed `sys_gas_cap` when auto-size is off, or the scenario's auto-sized capacity when on.
 - **Wind Share of Demand (%)**: The percentage of system demand supplied by wind:
   ```
   windShare = Wind_Used_MWh / Demand_MWh * 100
@@ -270,7 +275,7 @@ Annual_Cost = Wind_Fixed_Cost + Gas_Fixed_Cost + Wind_Variable_Cost + Gas_Variab
 ```
 Where:
 - `Wind_Fixed_Cost (£/year) = W * 1,000,000 * (w_capex * CRF_w + w_fom)`
-- `Gas_Fixed_Cost (£/year) = sys_gas_cap * 1,000,000 * (g_capex * CRF_g + g_fom)`
+- `Gas_Fixed_Cost (£/year) = gasCap * 1,000,000 * (g_capex * CRF_g + g_fom)` (uses the scenario gas capacity, including auto-sized capacity)
 - `Wind_Variable_Cost (£/year) = w_vom * Wind_Used_MWh`
 - `Gas_Variable_Cost (£/year) = (g_vom + fuel + carbon) * Gas_Generation_MWh`
 - `VoLL_Cost (£/year) = voll * Unserved_MWh`
@@ -282,7 +287,39 @@ System_Cost_p_kWh = Annual_Cost / Total_Annual_Demand_MWh / 10
 ```
 
 #### 8. Optimal Wind Capacity
-The model loops through installed wind capacities (`W`) from `0` to `sys_max_wind` in increments of 1 GW, calculating `System_Cost_p_kWh` for each. The capacity that results in the absolute lowest system-wide levelised cost is displayed as the **optimal wind capacity**.
+The model loops through installed wind capacities (`W`) from `0` to `sys_max_wind` in increments of 1 GW, calculating `System_Cost_p_kWh` for each (re-sizing gas when auto-size is on). The capacity that results in the absolute lowest system-wide levelised cost is displayed as the **optimal wind capacity**.
+
+---
+
+### Auto-sized Gas Backup (Reliability Standard)
+When **Auto-size gas backup to reliability standard** is on (default), the fixed `sys_gas_cap` input is ignored. For **every** scenario evaluation — each wind capacity on the deterministic curve, the selected-year hourly tornado runs, every Monte Carlo iteration at each chart wind capacity, and the summary run at the selected wind capacity — the model chooses the **smallest** gas capacity such that the hours per year with residual demand (`demand − used wind`) **above** that capacity are at most the reliability standard (default **3 hours/year**).
+
+- **Hourly samples** (selected year / Monte Carlo): with `n` hours in the sample, the allowed hours in-sample are `reliability_hours × n / 8760`. Capacity is the residual value that leaves at most that many hours strictly above it (equivalently, the residual at index `floor(allowed)` from the top of the descending residual list). Example: for a full-year sample near 8760 hours and a 3 h/yr standard, capacity ≈ the residual with at most 3 hours/year above it.
+- **Histogram model**: the same rule uses **probability-weighted** hours (`p_i × p_j × 8760`) across the 144 states.
+- Capital and fixed O&M of the auto-sized fleet are included in system cost. Any remaining shortfall hours (the LOLE-tolerant hours, plus discrete-bin effects in the histogram) are still charged at VoLL and reported.
+- When the switch is **off**, behaviour matches previous versions: fixed `sys_gas_cap`, and the gas-capacity warning can appear.
+
+**GB reference.** The default 3 hours/year matches the Great Britain Capacity Market reliability standard (Loss of Load Expectation, LOLE), set by the UK government in the December 2013 Electricity Market Reform Delivery Plan and enacted for the Capacity Market in the Electricity Capacity Regulations 2014 (regulation 6):
+- [EMR Delivery Plan (Dec 2013) PDF](https://assets.publishing.service.gov.uk/media/5a7b9fe0e5274a7318b8fdfa/181213_2013_EMR_Delivery_Plan_FINAL.pdf) — sets LOLE of 3 hours/year for GB.
+- [Annex C: Reliability standard methodology](https://assets.publishing.service.gov.uk/media/5a7c4a16ed915d338141dd0a/Annex_C_-_reliability_standard_methodology.pdf) — LOLE = CONE / VoLL; central Gross CONE ≈ £47/kW/yr and VoLL ≈ £16,950/MWh give ≈ 2.8 h/yr, rounded to the enduring 3 h standard.
+- [Electricity Capacity Regulations 2014, regulation 6](https://www.legislation.gov.uk/uksi/2014/2043/regulation/6) — statutory reliability standard of 3 hours of expected loss of load per capacity year (canonical legislation.gov.uk URL).
+- Publication landing page: [Electricity Market Reform Delivery Plan – GOV.UK](https://www.gov.uk/government/publications/electricity-market-reform-delivery-plan).
+
+### Implied VoLL
+The summary reports an **implied VoLL** from the model's own gas fixed costs and the reliability standard:
+
+```
+Implied_VoLL (£/MWh) = (g_capex × CRF(wacc, g_life) + g_fom) × 1000 / reliability_hours
+```
+
+With defaults (`g_capex=800`, `wacc=7%`, `g_life=25`, `g_fom=15`, `reliability_hours=3`): annualised gas fixed cost ≈ `800 × 0.08581 + 15 = 83.65 £/kW/yr`, so implied VoLL ≈ `83.65 × 1000 / 3 ≈ £27,883/MWh`. The summary shows this next to the input VoLL; when Monte Carlo varies assumptions, it also reports the median and worst-case (max) implied VoLL across iterations.
+
+The government derived the **3 h** standard the other way round: `LOLE ≈ net cost of new entry / VoLL`, using about £47/kW/yr central Gross CONE for a peaking plant and ~£17,000/MWh VoLL (Annex C / EMR Delivery Plan). Our implied figure is higher mainly because this dashboard annualises **CCGT** capex/FOM (illustrative £800/kW) rather than a cheaper OCGT peaker, and it does **not** net off expected capacity-market or scarcity revenues from CONE.
+
+**VoLL study reference.** The £17,000/MWh figure used in the EMR reliability-standard methodology comes from London Economics (2013), *The Value of Lost Load for Electricity in Great Britain*, for Ofgem/DECC (central weighted winter-peak estimate ≈ £16,940–£16,950/MWh, commonly rounded to £17,000/MWh):
+- [London Economics VoLL study (GOV.UK assets PDF)](https://assets.publishing.service.gov.uk/media/5a7cc44f40f0b6629523bb04/value_lost_load_electricty_gb.pdf)
+- [Same report on Ofgem](https://www.ofgem.gov.uk/sites/default/files/docs/2013/07/london-economics-value-of-lost-load-for-electricity-in-gb_0.pdf)
+- Consultation page hosting the report: [Draft EMR Delivery Plan consultation – GOV.UK](https://www.gov.uk/government/consultations/consultation-on-the-draft-electricity-market-reform-delivery)
 
 ---
 
@@ -316,12 +353,12 @@ Applied in hourly dispatch (Monte Carlo and tornado):
 - **Demand growth (%)**: after average-demand scaling, add `extra[h] = (g/100) * sys_avg_demand * s_k` where week-of-year shape `s_k_raw = 1 + 0.5*cos(2π(k-2)/52)` (peaks mid-January) is mean-normalised so `mean(s_k)=1`.
 
 #### 5. Hour-by-Hour Dispatch with VoLL
-For each hour:
+If auto-size is on, `gasCap` is chosen first from that scenario's residual series (see above); otherwise `gasCap = sys_gas_cap`. For each hour:
 - `residual = demand - wind_used`
 - `gas = min(residual, gasCap)`
 - `unserved = residual - gas` (if positive)
-- Annual system cost adds `VoLL × unserved_MWh` on top of fixed/variable generation costs.
-Unserved energy (MWh/yr and hours/yr) is reported for the median and worst-case iterations. Worst-case firm capacity (max residual) and the gas-capacity warning are retained.
+- Annual system cost adds `VoLL × unserved_MWh` on top of fixed/variable generation costs (including capital/FOM on the scenario `gasCap`).
+Unserved energy (MWh/yr and hours/yr) is reported for the median and worst-case iterations. Worst-case firm capacity (max residual) is always reported. The fixed gas-capacity warning appears only when auto-size is off. When auto-size is on, the summary also reports median and worst-case auto-sized gas capacity built.
 
 #### 6. Dispatch/Cost Decoupling (Performance)
 Dispatch physics depends on weather, wind capacity, gas capacity, CF uplift, and demand growth — not on pure cost coefficients. The engine:
@@ -451,7 +488,7 @@ Users should be aware of the following simplifying assumptions, boundary conditi
 
 1. **Placeholder Costs**: The default parameters (e.g., £1400/kW wind capex, £800/kW gas capex, WACC of 7%) are illustrative placeholders. They are not sourced historical statistics. Users should replace them with figures agreed upon for their specific analysis.
 2. **No Energy Storage**: The model represents a system with no storage assets (such as lithium-ion batteries, pumped-hydro storage, or hydrogen caverns) and no international interconnectors. Available wind generation exceeding instantaneous demand is immediately curtailed.
-3. **Statically Sized Gas Fleet**: The gas backup fleet is sized via a static capacity parameter (`sys_gas_cap`) rather than dynamically sized to meet a specific loss of load expectation (LOLE) standard.
+3. **Gas Fleet Sizing**: By default the gas fleet is auto-sized each scenario to the reliability standard (3 h/yr LOLE). Turning the switch off restores a static `sys_gas_cap`. Auto-sizing is a residual-duration rule, not a full probabilistic resource-adequacy model with generator forced outages.
 4. **No Other Low-Carbon Technologies**: Solar, nuclear, biomass, hydro, and demand-side response are excluded from this system.
 5. **No Grid Infrastructure Costs**: System costs exclude transmission/distribution reinforcement, grid connection costs, and national balancing mechanism services (e.g., constraint payments). Grid costs are only indirectly reflected via the capacity margin warning.
 6. **Generation Cost vs. Retail Price**: The LCOE and system cost represent the cost of *generating* electricity, not the retail price on consumer bills. Consumer bills add network distribution costs, supplier margins, environmental/social levies, and 5% VAT.
@@ -501,7 +538,9 @@ This section explains the core design decisions built into the dashboard and the
 17. **P99 Alongside Always-Reported Worst Case**:
     The chart and summaries always include the sample maximum (worst case). P99 is added because the raw max moves with iteration count; both are shown, never P99 instead of max.
 18. **Value of Lost Load (VoLL)**:
-    When residual demand exceeds gas capacity, unserved energy is charged at VoLL and reported (median and worst-case MWh/yr and hours/yr), while retaining the firm-capacity warning.
+    When residual demand exceeds gas capacity, unserved energy is charged at the input VoLL and reported (median and worst-case MWh/yr and hours/yr). The summary also shows the model's implied VoLL from gas fixed costs ÷ reliability hours, alongside the input VoLL.
+19. **Auto-size to the GB 3 h LOLE standard**:
+    Default gas backup sizing follows the GB Capacity Market reliability standard of 3 hours/year LOLE (EMR Delivery Plan 2013 / Electricity Capacity Regulations 2014). Fixed-capacity warnings remain available when the auto-size switch is off.
 19. **Tornado at Selected-Year Hourly Dispatch**:
     One-at-a-time Min/Max swings at the current wind capacity use the selected historical year's real hourly data, so sensitivity reflects chronology rather than the independence histogram.
 20. **Wind CF Uplift**:
@@ -555,38 +594,46 @@ This worked example details how the math is resolved under the dashboard's defau
     = 66.486 / 471.595 = 0.1410 (or 14.10% capacity factor)
   ```
 
-### 3. Deterministic System Model (Year: 2022, Wind: 30 GW, Gas Backup: 45 GW, Average Demand: 28.51 GW)
-Loading the 2022 historical grid profile into the 144-state deterministic model (with the page's auto-applied average demand of 28.51 GW):
+### 3. Deterministic System Model (Year: 2022, Wind: 30 GW, Auto-size ON at 3 h/yr, Average Demand: 28.51 GW)
+Loading the 2022 historical grid profile into the 144-state deterministic model (with the page's auto-applied average demand of 28.51 GW) and default auto-size:
 - **Total System Demand**: `249.75 TWh`
 - **Wind Dispatched**: `92.36 TWh` (meeting `36.98%` of demand)
 - **Gas Generation**: `157.39 TWh` (meeting `63.02%` of demand)
 - **Curtailed Wind**: `0.24 TWh` (representing `0.26%` of total available wind energy)
-- **Gas Backup fleet Utilisation**: `39.93%`
-- **Overall levelised system cost**: `7.20 p/kWh`
-- **Optimal Wind Capacity**: `35 GW` (minimizing system cost to `7.19 p/kWh` under 2022 wind/demand profile)
-- **Peak Demand**: `41.82 GW`. (No warning is triggered because `sys_gas_cap (45 GW) > peak_demand (41.82 GW)`).
+- **Auto-sized gas backup**: `40.7 GW`
+- **Gas Backup fleet Utilisation**: `44.15%`
+- **Overall levelised system cost**: `7.06 p/kWh`
+- **Optimal Wind Capacity**: `36 GW` (minimizing system cost to `7.04 p/kWh` under 2022 wind/demand profile)
+- **Peak Demand**: `41.82 GW`
+- **Input VoLL**: `£17,000/MWh`; **implied VoLL**: `£27,883/MWh` at 3 h/yr
 
-### 4. Stochastic Monte Carlo Simulation (defaults on page, seed 42, Iterations 1000, Wind 30 GW)
-Numbers below were read from a headless run of the page after load (2022 histograms / 28.51 GW average demand, gas 45 GW) with the default Min/Max ranges (including carbon Min=Max=`0`).
+### 4. Stochastic Monte Carlo Simulation (defaults on page, auto-size ON, seed 42, Iterations 1000, Wind 30 GW)
+Numbers below were read from a headless run of the page after load (2022 histograms / 28.51 GW average demand, auto-size on, reliability standard 3 h/yr) with the default Min/Max ranges (including carbon Min=Max=`0`).
 
-#### Vary = Both (200 weather years × assumption draws) — ~1.2 s
-- **P10 / Median / P90 / P99 / Worst-case Max**: `6.21` / `8.25` / `10.61` / `13.54` / `15.82` p/kWh
-- **Gas utilisation range**: `35.3% – 60.5%`
-- **Unserved energy**: median `24,748 MWh/yr` (`20` h/yr); worst case `984,792 MWh/yr` (`304` h/yr)
-- **Worst-case firm capacity needed**: `56.4 GW` (warning vs 45 GW gas)
+#### Vary = Both (200 weather years × assumption draws) — ~25 s
+- **P10 / Median / P90 / P99 / Worst-case Max**: `5.92` / `7.66` / `9.46` / `10.26` / `10.71` p/kWh
+- **Gas utilisation range**: `38.4% – 53.4%`
+- **Unserved energy**: median `898 MWh/yr` (`2` h/yr); worst case `4,155 MWh/yr` (`2` h/yr)
+- **Worst-case firm capacity needed**: `56.4 GW`
+- **Auto-sized gas capacity**: median `47.5 GW`; worst case `55.1 GW`
+- **Implied VoLL**: median `£27,761/MWh`; worst case `£41,140/MWh`
 
-#### Vary = Weather only — ~0.2 s
-- **P10 / Median / P90 / P99 / Worst-case Max**: `7.20` / `7.30` / `7.42` / `7.50` / `7.53` p/kWh
-- **Unserved energy**: median and worst case `0` (central demand growth / CF uplift are 0; gas covers residuals)
+#### Vary = Weather only — ~4 s
+- **P10 / Median / P90 / P99 / Worst-case Max**: `7.05` / `7.20` / `7.32` / `7.41` / `7.45` p/kWh
+- **Unserved energy**: median `950 MWh/yr` (`2` h/yr); worst case `3,316 MWh/yr` (`2` h/yr)
 - **Worst-case firm capacity needed**: `44.5 GW`
+- **Auto-sized gas capacity**: median `41.6 GW`; worst case `43.6 GW`
+- **Implied VoLL**: `£27,883/MWh` (assumptions fixed at central)
 
-#### Vary = Assumptions only — ~1.2 s
-- **P10 / Median / P90 / P99 / Worst-case Max**: `6.02` / `7.80` / `9.64` / `10.70` / `12.09` p/kWh
-- **Unserved energy**: median `5,308 MWh/yr` (`6` h/yr); worst case `317,614 MWh/yr` (`121` h/yr)
+#### Vary = Assumptions only — ~20 s
+- **P10 / Median / P90 / P99 / Worst-case Max**: `5.89` / `7.58` / `9.28` / `10.17` / `10.59` p/kWh
+- **Unserved energy**: median `3,682 MWh/yr` (`2` h/yr); worst case `4,123 MWh/yr` (`2` h/yr)
 - **Worst-case firm capacity needed**: `53.5 GW`
+- **Auto-sized gas capacity**: median `45.4 GW`; worst case `51.8 GW`
+- **Implied VoLL**: median `£27,656/MWh`; worst case `£40,231/MWh`
 
-#### Tornado (2022 hourly at 30 GW; central base ≈ 7.21 p/kWh)
-Top three drivers by swing: **Demand growth** (`4.52` p/kWh), **Gas price** (`3.91` p/kWh), **WACC** (`0.97` p/kWh). Carbon price swing is `0.00` p/kWh with the default Min=Max=`0`. The tornado is a local sensitivity view; planning still quotes the MC worst-case max.
+#### Tornado (2022 hourly at 30 GW; auto-size on; central base ≈ 7.14 p/kWh)
+Top three drivers by swing: **Gas price** (`3.91` p/kWh), **WACC** (`0.94` p/kWh), **Gas efficiency** (`0.65` p/kWh). With auto-size on, demand-growth no longer dominates via unserved VoLL (gas capacity rises with residual demand). Carbon price swing is `0.00` p/kWh with the default Min=Max=`0`. The tornado is a local sensitivity view; planning still quotes the MC worst-case max.
 
 ---
 
@@ -613,6 +660,12 @@ If you would like to improve the model or change its assumptions:
 ---
 
 ## Version History (Changelog)
+
+### Version 1.7 (2 Jan 2027)
+- Default **Auto-size gas backup to reliability standard** (3 h/yr LOLE), with a UI switch and editable reliability hours; fixed gas capacity is ignored when the switch is on and remains available when off.
+- Auto-sizes gas for every deterministic wind point, selected-year hourly/tornado evaluation, and Monte Carlo iteration; includes that capacity's capital and fixed O&M in cost; still charges remaining shortfall at VoLL.
+- Summary reports auto-sized gas capacity (selected wind; MC median and worst-case max) and implied VoLL next to input VoLL (deterministic plus MC median/worst case when assumptions vary).
+- Documented the GB 3 h LOLE standard and £17,000/MWh VoLL primary sources, and re-derived the worked-example / Monte Carlo numbers from a headless default run.
 
 ### Version 1.6 (2 Jan 2027)
 - Added a visible app version near the page title and in a small footer (`APP_VERSION = "1.6"`).

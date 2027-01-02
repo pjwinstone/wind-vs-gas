@@ -70,6 +70,11 @@
     <fieldset><legend>System Parameters</legend>
       <label>Average demand (GW) <input id="sys_avg_demand" type="number" step="1"></label>
       <label>Gas backup capacity (GW) <input id="sys_gas_cap" type="number" step="1"></label>
+      <label style="justify-content: flex-start; gap: 10px;">
+        <span style="flex: 1;">Auto-size gas backup to reliability standard</span>
+        <input id="auto_gas" type="checkbox" style="width: auto; margin: 0;">
+      </label>
+      <label>Reliability standard (hours/yr) <input id="reliability_hours" type="number" step="0.1" min="0"></label>
       <label>Installed wind capacity (GW) <input id="sys_wind_cap" type="number" step="1"></label>
       <label>Max wind capacity for chart (GW) <input id="sys_max_wind" type="number" step="5"></label>
       <label>Demand growth (%) <input id="g_demand" type="number" step="1"></label>
@@ -116,7 +121,7 @@
     <div id="sys_tornado_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 380px; margin-bottom: 12px; display: none;"></div>
     <div id="sys_summary" style="margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5;"></div>
     <div class="note">
-      <b>System over a Year Caveats.</b> Wind output and demand are treated as mathematically independent distributions in this simplified analysis (in reality, UK winter is both windier and has higher demand, which creates correlations). The histogram model ignores chronological order, meaning it cannot model the duration of calm spells, and no energy storage is represented. Gas backup capacity is assumed sized for peak demand. All default values are illustrative placeholders, not sourced historical figures.
+      <b>System over a Year Caveats.</b> Wind output and demand are treated as mathematically independent distributions in this simplified analysis (in reality, UK winter is both windier and has higher demand, which creates correlations). The histogram model ignores chronological order, meaning it cannot model the duration of calm spells, and no energy storage is represented. By default, gas backup is auto-sized to the reliability standard (3 hours/year LOLE); turn the switch off to use a fixed capacity. All default cost values are illustrative placeholders, not sourced historical figures.
     </div>
   </div>
 </div>
@@ -279,7 +284,7 @@
 <footer class="version-footer" id="app_version_footer"></footer>
 
 <script>
-const APP_VERSION = "1.6";
+const APP_VERSION = "1.7";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -309,6 +314,8 @@ const DEFAULTS = {
   x_min: 5, x_max: 95, y_max: 0,
   sys_avg_demand: 30,
   sys_gas_cap: 45,
+  auto_gas: 1,
+  reliability_hours: 3,
   sys_wind_cap: 30,
   sys_max_wind: 100,
   g_demand: 0, g_demand_min: 0, g_demand_max: 30,
@@ -386,10 +393,14 @@ function load() {
   ids.forEach(id => {
     const val = h.has(id) ? h.get(id) : DEFAULTS[id];
     const element = el(id);
-    if (element) {
+    if (!element) return;
+    if (id === 'auto_gas') {
+      element.checked = String(val) !== '0';
+    } else {
       element.value = val;
     }
   });
+  syncAutoGasUI();
 }
 
 function vals() {
@@ -397,7 +408,9 @@ function vals() {
   ids.forEach(id => {
     const element = el(id);
     if (element) {
-      if (id === 'selected_year' || id === 'vary_mode') {
+      if (id === 'auto_gas') {
+        v[id] = element.checked ? 1 : 0;
+      } else if (id === 'selected_year' || id === 'vary_mode') {
         v[id] = element.value;
       } else {
         v[id] = parseFloat(element.value) || 0;
@@ -407,6 +420,24 @@ function vals() {
     }
   });
   return v;
+}
+
+function syncAutoGasUI() {
+  const auto = el('auto_gas');
+  const gas = el('sys_gas_cap');
+  if (!auto || !gas) return;
+  const on = !!auto.checked;
+  gas.disabled = on;
+  gas.style.opacity = on ? '0.55' : '';
+  gas.style.background = on ? '#f0f0f0' : '';
+}
+
+function hashStateParams() {
+  return new URLSearchParams(Object.fromEntries(ids.map(id => {
+    const element = el(id);
+    if (id === 'auto_gas') return [id, element && element.checked ? '1' : '0'];
+    return [id, element ? element.value : DEFAULTS[id]];
+  })));
 }
 
 function crf(r, n) {
@@ -419,6 +450,63 @@ function crf(r, n) {
 function lcoe(capex, life, fom, vom, running, r, cf) {
   const annual = capex * crf(r, life) + fom;          // £ per kW per year
   return annual / (8.76 * cf) + vom + running;         // £/MWh
+}
+
+function sizeGasFromWeightedResiduals(pairs, standardHoursPerYear) {
+  // pairs: [{ residual, hours }, ...] — hours already on a per-year basis (histogram)
+  // or unit hours for an hourly sample (then pass allowedHours scaled by caller into standardHoursPerYear)
+  if (!pairs.length) return 0;
+  pairs.sort((a, b) => b.residual - a.residual);
+  const allowed = Math.max(0, standardHoursPerYear);
+  let cum = 0;
+  let gasCap = 0;
+  for (let i = 0; i < pairs.length; i++) {
+    if (cum <= allowed) gasCap = Math.max(0, pairs[i].residual);
+    else break;
+    cum += pairs[i].hours;
+  }
+  return gasCap;
+}
+
+function sizeGasHistogram(W, w_norm, d_norm, D_levels, windCFs, standardHoursPerYear) {
+  const pairs = [];
+  for (let i = 0; i < 12; i++) {
+    const CF_i = windCFs[i];
+    for (let j = 0; j < 12; j++) {
+      const hours = w_norm[i] * d_norm[j] * 8760;
+      const D = D_levels[j];
+      const U = Math.min(W * CF_i, D);
+      pairs.push({ residual: D - U, hours });
+    }
+  }
+  return sizeGasFromWeightedResiduals(pairs, standardHoursPerYear);
+}
+
+function sizeGasHourly(cf, dem, W, upliftPct, growthPct, avgDemand, shape, standardHoursPerYear) {
+  const n = cf.length;
+  if (!n) return 0;
+  const uplift = 1 + upliftPct / 100;
+  const g = growthPct / 100;
+  const residuals = new Float64Array(n);
+  for (let h = 0; h < n; h++) {
+    let c = cf[h] * uplift;
+    if (c > 1) c = 1;
+    const d = dem[h] + g * avgDemand * shape[h];
+    const wind_gen = W * c;
+    const used = wind_gen < d ? wind_gen : d;
+    residuals[h] = d - used;
+  }
+  residuals.sort(); // ascending
+  const allowed = Math.max(0, standardHoursPerYear) * n / 8760;
+  const fromTop = Math.floor(allowed);
+  const idx = Math.max(0, n - 1 - fromTop);
+  return Math.max(0, residuals[idx]);
+}
+
+function impliedVollGBP(a, reliabilityHours) {
+  if (!(reliabilityHours > 0)) return 0;
+  const annualPerKw = a.g_capex * crf(a.wacc, a.g_life) + a.g_fom; // £/kW/yr
+  return annualPerKw * 1000 / reliabilityHours; // £/MWh
 }
 
 function runSystemModel(W, avgDemand, gasCap, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs) {
@@ -463,6 +551,7 @@ function runSystemModel(W, avgDemand, gasCap, w_norm, d_norm, D_levels, fuel, ca
   
   return {
     E_D, E_U, E_C, E_G, E_Unserved,
+    gasCap,
     gasUtil,
     systemCost,
     windShare: E_D > 0 ? (E_U / E_D) * 100 : 0,
@@ -577,8 +666,16 @@ function dispatchHourly(cf, dem, W, gasCap, upliftPct, growthPct, avgDemand, sha
   }
   return {
     wind_used_sum, wind_gen_sum, gas_sum, dem_sum,
-    unserved_sum, unserved_hours, max_residual, nHours: n
+    unserved_sum, unserved_hours, max_residual, nHours: n,
+    gasCap
   };
+}
+
+function dispatchHourlyForScenario(cf, dem, W, v, a, shape) {
+  const gasCap = v.auto_gas
+    ? sizeGasHourly(cf, dem, W, a.w_cf_uplift, a.g_demand, v.sys_avg_demand, shape, v.reliability_hours)
+    : v.sys_gas_cap;
+  return dispatchHourly(cf, dem, W, gasCap, a.w_cf_uplift, a.g_demand, v.sys_avg_demand, shape);
 }
 
 function systemCostFromDispatch(disp, W, gasCap, a, g_ef) {
@@ -729,8 +826,8 @@ function runTornado(v) {
   }
   const shape = buildHourlyDemandShape(hourly.cf.length);
   const base = centralAssumptions(v);
-  const baseDisp = dispatchHourly(hourly.cf, hourly.dem, v.sys_wind_cap, v.sys_gas_cap, base.w_cf_uplift, base.g_demand, v.sys_avg_demand, shape);
-  const baseCost = systemCostFromDispatch(baseDisp, v.sys_wind_cap, v.sys_gas_cap, base, v.g_ef);
+  const baseDisp = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, base, shape);
+  const baseCost = systemCostFromDispatch(baseDisp, v.sys_wind_cap, baseDisp.gasCap, base, v.g_ef);
 
   const rows = [];
   RANGE_PARAMS.forEach(p => {
@@ -738,10 +835,10 @@ function runTornado(v) {
     const aMax = Object.assign({}, base);
     aMin[p.key] = v[p.key + '_min'];
     aMax[p.key] = v[p.key + '_max'];
-    const dMin = dispatchHourly(hourly.cf, hourly.dem, v.sys_wind_cap, v.sys_gas_cap, aMin.w_cf_uplift, aMin.g_demand, v.sys_avg_demand, shape);
-    const dMax = dispatchHourly(hourly.cf, hourly.dem, v.sys_wind_cap, v.sys_gas_cap, aMax.w_cf_uplift, aMax.g_demand, v.sys_avg_demand, shape);
-    const cMin = systemCostFromDispatch(dMin, v.sys_wind_cap, v.sys_gas_cap, aMin, v.g_ef);
-    const cMax = systemCostFromDispatch(dMax, v.sys_wind_cap, v.sys_gas_cap, aMax, v.g_ef);
+    const dMin = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMin, shape);
+    const dMax = dispatchHourlyForScenario(hourly.cf, hourly.dem, v.sys_wind_cap, v, aMax, shape);
+    const cMin = systemCostFromDispatch(dMin, v.sys_wind_cap, dMin.gasCap, aMin, v.g_ef);
+    const cMax = systemCostFromDispatch(dMax, v.sys_wind_cap, dMax.gasCap, aMax, v.g_ef);
     rows.push({
       label: p.label,
       key: p.key,
@@ -818,7 +915,7 @@ function runStochasticSimulation() {
     const allW = x_points.slice();
     if (!allW.includes(v.sys_wind_cap)) allW.push(v.sys_wind_cap);
     allW.forEach(W => {
-      byW[W] = dispatchHourly(yearObj.cf, yearObj.dem, W, v.sys_gas_cap, central.w_cf_uplift, central.g_demand, v.sys_avg_demand, shape);
+      byW[W] = dispatchHourlyForScenario(yearObj.cf, yearObj.dem, W, v, central, shape);
     });
     return byW;
   });
@@ -839,6 +936,8 @@ function runStochasticSimulation() {
   const cur_peak = new Float64Array(v.iterations);
   const cur_unserved_mwh = new Float64Array(v.iterations);
   const cur_unserved_hrs = new Float64Array(v.iterations);
+  const cur_gas_cap = new Float64Array(v.iterations);
+  const cur_implied_voll = new Float64Array(v.iterations);
 
   for (let iter = 0; iter < v.iterations; iter++) {
     const { w_idx, a } = iterations_data[iter];
@@ -850,25 +949,28 @@ function runStochasticSimulation() {
     x_points.forEach(W => {
       const disp = canReuse
         ? weather_cache[w_idx][W]
-        : dispatchHourly(yearObj.cf, yearObj.dem, W, v.sys_gas_cap, a.w_cf_uplift, a.g_demand, v.sys_avg_demand, shape);
-      W_costs[W][iter] = systemCostFromDispatch(disp, W, v.sys_gas_cap, a, v.g_ef);
+        : dispatchHourlyForScenario(yearObj.cf, yearObj.dem, W, v, a, shape);
+      W_costs[W][iter] = systemCostFromDispatch(disp, W, disp.gasCap, a, v.g_ef);
     });
 
     const dispCur = canReuse
-      ? (weather_cache[w_idx][v.sys_wind_cap] || dispatchHourly(yearObj.cf, yearObj.dem, v.sys_wind_cap, v.sys_gas_cap, a.w_cf_uplift, a.g_demand, v.sys_avg_demand, shape))
-      : dispatchHourly(yearObj.cf, yearObj.dem, v.sys_wind_cap, v.sys_gas_cap, a.w_cf_uplift, a.g_demand, v.sys_avg_demand, shape);
+      ? (weather_cache[w_idx][v.sys_wind_cap] || dispatchHourlyForScenario(yearObj.cf, yearObj.dem, v.sys_wind_cap, v, a, shape))
+      : dispatchHourlyForScenario(yearObj.cf, yearObj.dem, v.sys_wind_cap, v, a, shape);
 
     // Ensure current W is cached when reusable
     if (canReuse && !weather_cache[w_idx][v.sys_wind_cap]) {
       weather_cache[w_idx][v.sys_wind_cap] = dispCur;
     }
 
-    cur_costs[iter] = systemCostFromDispatch(dispCur, v.sys_wind_cap, v.sys_gas_cap, a, v.g_ef);
-    cur_gas[iter] = v.sys_gas_cap > 0 ? (dispCur.gas_sum / (v.sys_gas_cap * dispCur.nHours)) : 0;
+    const gasCap = dispCur.gasCap;
+    cur_costs[iter] = systemCostFromDispatch(dispCur, v.sys_wind_cap, gasCap, a, v.g_ef);
+    cur_gas[iter] = gasCap > 0 ? (dispCur.gas_sum / (gasCap * dispCur.nHours)) : 0;
     cur_curt[iter] = dispCur.wind_gen_sum > 0 ? (dispCur.wind_gen_sum - dispCur.wind_used_sum) / dispCur.wind_gen_sum : 0;
     cur_peak[iter] = dispCur.max_residual;
     cur_unserved_mwh[iter] = dispCur.unserved_sum * 1000;
     cur_unserved_hrs[iter] = dispCur.unserved_hours;
+    cur_gas_cap[iter] = gasCap;
+    cur_implied_voll[iter] = impliedVollGBP(a, v.reliability_hours);
   }
 
   const med_line = [], p10_line = [], p90_line = [], p99_line = [], max_line = [];
@@ -887,6 +989,8 @@ function runStochasticSimulation() {
   const sortedPeak = Array.from(cur_peak).sort((a, b) => a - b);
   const sortedUnMwh = Array.from(cur_unserved_mwh).sort((a, b) => a - b);
   const sortedUnHrs = Array.from(cur_unserved_hrs).sort((a, b) => a - b);
+  const sortedGasCap = Array.from(cur_gas_cap).sort((a, b) => a - b);
+  const sortedImpliedVoll = Array.from(cur_implied_voll).sort((a, b) => a - b);
 
   mcResults = {
     N_weather,
@@ -908,13 +1012,18 @@ function runStochasticSimulation() {
       unserved_mwh_median: getPercentile(sortedUnMwh, 0.50),
       unserved_mwh_max: sortedUnMwh[sortedUnMwh.length - 1],
       unserved_hrs_median: getPercentile(sortedUnHrs, 0.50),
-      unserved_hrs_max: sortedUnHrs[sortedUnHrs.length - 1]
+      unserved_hrs_max: sortedUnHrs[sortedUnHrs.length - 1],
+      gas_cap_median: getPercentile(sortedGasCap, 0.50),
+      gas_cap_max: sortedGasCap[sortedGasCap.length - 1],
+      implied_voll_median: getPercentile(sortedImpliedVoll, 0.50),
+      implied_voll_max: sortedImpliedVoll[sortedImpliedVoll.length - 1]
     }
   };
 }
 
 function draw() {
   const v = vals();
+  syncAutoGasUI();
   validateRanges(v);
   
   // 1. Calculate histograms normalization
@@ -978,7 +1087,11 @@ function draw() {
   const D_levels = DEMAND_MIDPOINTS.map(m => v.sys_avg_demand * growthScale * m / mu_D);
   const windCFs = WIND_MIDPOINTS.map(m => Math.min(1, (m / 100) * (1 + (v.w_cf_uplift || 0) / 100)));
 
-  const res_current = runSystemModel(v.sys_wind_cap, v.sys_avg_demand, v.sys_gas_cap, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs);
+  const gasCapCurrent = v.auto_gas
+    ? sizeGasHistogram(v.sys_wind_cap, w_norm, d_norm, D_levels, windCFs, v.reliability_hours)
+    : v.sys_gas_cap;
+  const res_current = runSystemModel(v.sys_wind_cap, v.sys_avg_demand, gasCapCurrent, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs);
+  const impliedVollCentral = impliedVollGBP(centralAssumptions(v), v.reliability_hours);
   
   const E_D_TWh = res_current.E_D / 1e6;
   const E_U_TWh = res_current.E_U / 1e6;
@@ -1043,7 +1156,10 @@ function draw() {
   const max_w = Math.max(1, v.sys_max_wind);
   for (let W = 0; W <= max_w; W += 1) {
     wind_caps.push(W);
-    const res = runSystemModel(W, v.sys_avg_demand, v.sys_gas_cap, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs);
+    const gasCapW = v.auto_gas
+      ? sizeGasHistogram(W, w_norm, d_norm, D_levels, windCFs, v.reliability_hours)
+      : v.sys_gas_cap;
+    const res = runSystemModel(W, v.sys_avg_demand, gasCapW, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs);
     system_costs.push(res.systemCost);
     gas_utils.push(res.gasUtil * 100);
     wind_shares.push(res.windShare);
@@ -1169,9 +1285,12 @@ function draw() {
     `The wind capacity that minimises system cost in this range is <b>${optimal_wind} GW</b> (cost: <b>${min_cost.toFixed(2)} p/kWh</b>).<br>` +
     `Peak demand (top bin level): <b>${peak_demand_val} GW</b>.`;
 
-  if (v.sys_gas_cap < D_levels[11]) {
+  if (v.auto_gas) {
+    summaryText += `<br>Auto-sized gas backup at this wind capacity: <b>${gasCapCurrent.toFixed(1)} GW</b> (reliability standard ${v.reliability_hours} h/yr).`;
+  } else if (v.sys_gas_cap < D_levels[11]) {
     summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas backup capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the peak demand of ${peak_demand_val} GW.</span>`;
   }
+  summaryText += `<br>Input VoLL: <b>£${v.voll.toLocaleString('en-GB')}/MWh</b>; implied VoLL from last MW of gas backup: <b>£${Math.round(impliedVollCentral).toLocaleString('en-GB')}/MWh</b> at ${v.reliability_hours} h/yr.`;
   if (res_current.E_Unserved > 0) {
     summaryText += `<br>Deterministic unserved energy: <b>${res_current.E_Unserved.toFixed(0)} MWh/yr</b> (charged at VoLL).`;
   }
@@ -1185,9 +1304,12 @@ function draw() {
       `• Curtailment Range: <b>${s.curt_min.toFixed(1)}% – ${s.curt_max.toFixed(1)}%</b><br>` +
       `• Unserved energy: median <b>${s.unserved_mwh_median.toFixed(0)} MWh/yr</b> (${s.unserved_hrs_median.toFixed(0)} h/yr); worst case <b>${s.unserved_mwh_max.toFixed(0)} MWh/yr</b> (${s.unserved_hrs_max.toFixed(0)} h/yr)<br>` +
       `• Worst-Case Firm Capacity Needed: <b>${s.worst_peak.toFixed(1)} GW</b>`;
-    if (v.sys_gas_cap < s.worst_peak) {
+    if (v.auto_gas) {
+      summaryText += `<br>• Auto-sized gas capacity: median <b>${s.gas_cap_median.toFixed(1)} GW</b>; worst case <b>${s.gas_cap_max.toFixed(1)} GW</b>`;
+    } else if (v.sys_gas_cap < s.worst_peak) {
       summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the worst-case peak residual demand of ${s.worst_peak.toFixed(1)} GW. Hours of unserved demand would occur!</span>`;
     }
+    summaryText += `<br>• Implied VoLL: median <b>£${Math.round(s.implied_voll_median).toLocaleString('en-GB')}/MWh</b>; worst case <b>£${Math.round(s.implied_voll_max).toLocaleString('en-GB')}/MWh</b>`;
     summaryText += `</div>`;
   }
 
@@ -1216,6 +1338,16 @@ function draw() {
     if (d0 === 0 || d0 * d1 < 0) { cross = xs[i-1] + (xs[i]-xs[i-1]) * d0 / (d0 - d1); break; }
   }
 
+  window.__det = {
+    gasCapCurrent, impliedVoll: impliedVollCentral,
+    systemCost: res_current.systemCost, optimalWind: optimal_wind, minCost: min_cost,
+    windShare: res_current.windShare, curtailment: res_current.curtailmentPct,
+    gasUtil: res_current.gasUtil * 100,
+    E_D: res_current.E_D, E_U: res_current.E_U, E_G: res_current.E_G, E_C: res_current.E_C,
+    E_Unserved: res_current.E_Unserved, peakDemand: D_levels[11],
+    cross, wAtCF, gAtCF, fuel, carbon
+  };
+
   const tracesOriginal = [
     { x: xs, y: wind, name: 'Wind', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Wind</extra>', line: { color: '#1f9d55', width: 3 } },
     { x: xs, y: gas, name: 'Gas (CCGT)', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Gas</extra>', line: { color: '#d9480f', width: 3 } },
@@ -1238,7 +1370,7 @@ function draw() {
     `At wind's typical ${v.w_cf}% capacity factor: wind <b>${f(wAtCF)}/kWh</b>, gas at the same utilisation ${f(gAtCF)}/kWh.<br>` +
     (cross !== null ? `The lines cross at about <b>${cross.toFixed(1)}% utilisation</b>.` : `The lines don't cross in the plotted range.`);
 
-  history.replaceState(null, '', '#' + new URLSearchParams(Object.fromEntries(ids.map(id => [id, el(id).value]))).toString());
+  history.replaceState(null, '', '#' + hashStateParams().toString());
 }
 
 function applyYearData(year) {
@@ -1332,6 +1464,7 @@ load();
 
 const inputs_that_invalidate_mc = [
   'selected_year', 'random_seed', 'sys_avg_demand', 'sys_max_wind', 'sys_gas_cap', 'sys_wind_cap',
+  'auto_gas', 'reliability_hours',
   'iterations', 'vary_mode',
   'wacc_min', 'wacc_max', 'voll_min', 'voll_max',
   'w_capex_min', 'w_capex_max', 'w_life_min', 'w_life_max',

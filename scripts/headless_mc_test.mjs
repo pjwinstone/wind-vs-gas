@@ -77,8 +77,31 @@ for (const mode of modes) {
       label: r.label, swing: r.swing, cMin: r.cMin, cMax: r.cMax, base: window.__tornado.baseCost
     }));
     logs.avgDemand = document.getElementById('sys_avg_demand').value;
-    logs.gasCap = document.getElementById('sys_gas_cap').value;
+    logs.gasCapInput = document.getElementById('sys_gas_cap').value;
+    logs.autoGas = document.getElementById('auto_gas').checked;
+    logs.reliabilityHours = document.getElementById('reliability_hours').value;
     logs.summaryHtml = document.getElementById('sys_summary').innerText;
+    logs.det = {
+      gasCapCurrent: (window.__det && window.__det.gasCapCurrent) || null,
+      impliedVoll: (window.__det && window.__det.impliedVoll) || null,
+      systemCost: (window.__det && window.__det.systemCost) || null,
+      optimalWind: (window.__det && window.__det.optimalWind) || null,
+      minCost: (window.__det && window.__det.minCost) || null,
+      windShare: (window.__det && window.__det.windShare) || null,
+      curtailment: (window.__det && window.__det.curtailment) || null,
+      gasUtil: (window.__det && window.__det.gasUtil) || null,
+      E_D: (window.__det && window.__det.E_D) || null,
+      E_U: (window.__det && window.__det.E_U) || null,
+      E_G: (window.__det && window.__det.E_G) || null,
+      E_C: (window.__det && window.__det.E_C) || null,
+      E_Unserved: (window.__det && window.__det.E_Unserved) || null,
+      peakDemand: (window.__det && window.__det.peakDemand) || null,
+      cross: (window.__det && window.__det.cross) || null,
+      wAtCF: (window.__det && window.__det.wAtCF) || null,
+      gAtCF: (window.__det && window.__det.gAtCF) || null,
+      fuel: (window.__det && window.__det.fuel) || null,
+      carbon: (window.__det && window.__det.carbon) || null
+    };
     console.log = orig;
     return logs;
   });
