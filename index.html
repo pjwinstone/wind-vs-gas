@@ -3,56 +3,89 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wind vs gas: system analysis & levelised cost (p/kWh)</title>
+<title>Wind and gas: what a year of electricity could cost</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
-  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 16px; color: #222; background: #fafafa; }
-  h1 { font-size: 1.3rem; margin: 0 0 4px; }
-  h2 { font-size: 1.15rem; margin: 24px 0 8px; border-bottom: 2px solid #ddd; padding-bottom: 4px; }
-  p.sub { margin: 0 0 16px; color: #555; font-size: .9rem; }
-  .wrap { display: grid; grid-template-columns: 460px 1fr; gap: 16px; margin-bottom: 32px; }
-  @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; } }
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 0; padding: 10px; color: #222; background: #fafafa; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 18px 0 8px; }
+  p.sub { margin: 0 0 12px; color: #555; font-size: .9rem; }
   fieldset { border: 1px solid #ddd; border-radius: 8px; margin: 0 0 12px; padding: 8px 12px; background: #fff; }
   legend { font-weight: 600; padding: 0 4px; }
-  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; margin: 5px 0; }
-  label.rng { display: grid; grid-template-columns: 1fr 62px 58px 58px; gap: 4px; align-items: center; }
-  label.rng input { width: 100%; }
-  .rng-head { display: grid; grid-template-columns: 1fr 62px 58px 58px; gap: 4px; font-size: .72rem; color: #666; margin: 2px 0 4px; }
-  .rng-head span:not(:first-child) { text-align: center; }
-  input, select { width: 90px; padding: 3px 5px; font-size: .85rem; box-sizing: border-box; }
-  #chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 480px; }
-  #summary { margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; }
-  .note { font-size: .8rem; color: #666; margin-top: 12px; line-height: 1.4; }
-  button { margin: 4px 4px 0 0; padding: 5px 10px; font-size: .85rem; cursor: pointer; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .9rem; margin: 6px 0; }
+  input, select { width: 100%; max-width: 140px; min-height: 36px; padding: 4px 6px; font-size: 16px; box-sizing: border-box; }
+  #chart, #sys_cost_chart, #sys_energy_chart, #sys_tornado_chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 360px; margin-bottom: 12px; }
+  #summary, #sys_summary { margin: 12px 0; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5; }
+  .note { font-size: .8rem; color: #666; margin-top: 8px; line-height: 1.4; }
+  button { margin: 4px 4px 0 0; padding: 10px 12px; font-size: .95rem; cursor: pointer; min-height: 44px; }
   code { background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
-  
-  /* System over a year specific styles */
-  .system-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px; }
-  @media (max-width: 1000px) { .system-charts { grid-template-columns: 1fr; } }
+  .tabs { display: -webkit-flex; display: flex; margin: 12px 0; }
+  .tabs button { -webkit-flex: 1; flex: 1; margin: 0 4px 0 0; border: 1px solid #cbd5e0; background: #fff; border-radius: 8px; font-weight: 600; }
+  .tabs button[aria-selected="true"] { background: #2b6cb0; color: #fff; border-color: #2b6cb0; }
+  .tab-panel[hidden] { display: none; }
+  .settings-grid { display: block; }
+  .chart-box { width: 100%; }
+  #wind-hist-chart, #demand-hist-chart { width: 100%; max-width: 100%; height: 180px; background: #fff; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+  .param-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
+  .param-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  .param-table th, .param-table td { padding: 6px; border-bottom: 1px solid #eee; text-align: left; vertical-align: middle; }
+  .param-table th { background: #f1f3f5; }
+  .param-table input { max-width: 110px; }
   .hist-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; background: #fff; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-top: 8px; }
   .hist-table th, .hist-table td { padding: 4px 6px; border: 1px solid #eee; }
   .hist-table th { background: #f1f3f5; font-weight: 600; text-align: center; }
-  .hist-table input[type="range"] { width: 100%; margin: 0; padding: 0; }
+  .hist-table input[type="range"] { width: 100%; max-width: none; margin: 0; padding: 0; min-height: 28px; }
   .hist-val { font-family: monospace; display: inline-block; width: 42px; text-align: right; font-weight: bold; color: #333; }
-  .hist-charts-container { display: flex; gap: 8px; margin-bottom: 12px; }
-  @media (max-width: 600px) { .hist-charts-container { flex-direction: column; } }
+  .hist-charts-container { display: block; margin-bottom: 12px; width: 100%; }
+  @media (min-width: 768px) {
+    .hist-charts-container { display: -webkit-flex; display: flex; }
+    .hist-charts-container > div { -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; width: 50%; margin-right: 8px; }
+  }
   .version { margin: 0 0 8px; color: #666; font-size: .8rem; }
   .version-footer { margin: 24px 0 8px; padding-top: 12px; border-top: 1px solid #ddd; color: #666; font-size: .8rem; }
+  .hint-term { display: inline; margin: 0; padding: 2px 0; min-height: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; line-height: inherit; text-align: left; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+  .info-bubble { display: none; position: fixed; z-index: 40; max-width: 300px; background: #1a202c; color: #fff; padding: 10px 12px; border-radius: 8px; font-size: 14px; line-height: 1.35; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  .info-bubble.open { display: block; }
+  .chart-key { font-size: .8rem; color: #444; margin: -4px 0 12px; line-height: 1.6; }
+  @media (max-width: 700px) {
+    .hist-charts-container { flex-direction: column; }
+    .param-table thead { display: none; }
+    .param-table, .param-table tbody, .param-table tr, .param-table td { display: block; width: 100%; }
+    .param-table tr { border-bottom: 1px solid #e2e8f0; padding: 8px; }
+    .param-table td { border: 0; padding: 3px 0; }
+    .param-table td[data-label]::before { content: attr(data-label); display: inline-block; width: 72px; color: #666; font-size: .75rem; }
+    .param-table input { max-width: 140px; }
+  }
 </style>
 </head>
 <body>
-<h1>Wind vs gas: power generation system analysis & levelised cost</h1>
+<h1>Wind and gas: what a year of electricity could cost</h1>
 <p class="version" id="app_version_label"></p>
-<p class="sub">Explore power system costs over a year with variable wind and demand distributions, or perform a single point LCOE analysis. "Copy link" shares all assumptions via the URL.</p>
-<button onclick="window.open('https://github.com/pjwinstone/wind-vs-gas#readme', '_blank')" style="font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px; padding: 6px 12px; margin-bottom: 12px;">How it works</button>
+<p class="sub">See how wind and gas could meet a year of electricity demand, and what that could cost. You can also compare the <button type="button" class="hint-term" data-help="lcoe">levelised cost of electricity</button> from one wind farm and one gas plant. Copy link saves every choice in the web address.</p>
+<button onclick="window.open('https://github.com/pjwinstone/wind-vs-gas#readme', '_blank')" style="font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px; padding: 10px 12px; margin-bottom: 8px;">How it works</button>
 
-<h2>1. System over a Year Analysis</h2>
-<div class="wrap">
-  <div>
-    <fieldset><legend>Load Historical UK Year</legend>
-      <label>Dataset Year: 
-        <select id="selected_year" style="width: 140px; padding: 2px;">
-          <option value="Custom">Custom (sliders)</option>
+<div class="tabs" role="tablist">
+  <button type="button" id="tab_btn_main" role="tab" aria-selected="true" aria-controls="tab_main">The year</button>
+  <button type="button" id="tab_btn_distributions" role="tab" aria-selected="false" aria-controls="tab_distributions">Wind and demand</button>
+  <button type="button" id="tab_btn_lcoe" role="tab" aria-selected="false" aria-controls="tab_lcoe">Cost of one plant</button>
+</div>
+<input type="hidden" id="tab" value="main">
+
+<div id="tab_main" class="tab-panel" role="tabpanel">
+  <div id="sys_cost_chart" class="chart-box"></div>
+  <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="pct">10th to 90th percentile range</button>; <button type="button" class="hint-term" data-help="p99">99th percentile</button>.</div>
+  <div id="sys_energy_chart" class="chart-box"></div>
+  <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="ccgt">combined-cycle gas turbine</button> backup; <button type="button" class="hint-term" data-help="ocgt">open-cycle gas turbine</button> backup.</div>
+  <div id="sys_tornado_chart" class="chart-box" style="display: none;"></div>
+  <div id="sys_summary"></div>
+
+  <fieldset>
+    <legend>System settings</legend>
+    <div id="range_warnings" style="color: #e53e3e; font-size: 0.8rem; font-weight: bold; margin-bottom: 8px; display: none;"></div>
+    <div class="settings-grid">
+      <label>Year of real grid data
+        <select id="selected_year">
+          <option value="Custom">My own pattern</option>
           <option value="2025">2025</option>
           <option value="2024">2024</option>
           <option value="2023">2023</option>
@@ -69,138 +102,135 @@
           <option value="2012">2012</option>
         </select>
       </label>
-    </fieldset>
-
-    <fieldset><legend>System Parameters</legend>
-      <div id="range_warnings" style="color: #e53e3e; font-size: 0.8rem; font-weight: bold; margin-bottom: 8px; display: none;"></div>
-      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
-      <label class="rng"><span>Average demand (GW)</span> <input id="sys_avg_demand" type="number" step="0.1"> <input id="sys_avg_demand_min" type="number" step="0.1" aria-label="Average demand min"> <input id="sys_avg_demand_max" type="number" step="0.1" aria-label="Average demand max"></label>
-      <label>Gas backup capacity (GW) <input id="sys_gas_cap" type="number" step="1"></label>
-      <p class="note" style="margin: 2px 0 6px;">Auto-sized per scenario when the switch is on, so this fixed value has no range.</p>
-      <label style="justify-content: flex-start; gap: 10px;">
-        <span style="flex: 1;">Auto-size gas backup to reliability standard</span>
-        <input id="auto_gas" type="checkbox" style="width: auto; margin: 0;">
+      <label>Highest wind capacity on the chart (gigawatts) <input id="sys_max_wind" type="number" step="5"></label>
+      <label style="justify-content: flex-start;">
+        <span style="flex: 1;">Choose enough gas backup to meet the reliability hours</span>
+        <input id="auto_gas" type="checkbox" style="width: auto; max-width: none; min-height: 22px; margin: 0;">
       </label>
-      <label>Reliability standard (hours/yr) <input id="reliability_hours" type="number" step="0.1" min="0"></label>
-      <label>Installed wind capacity (GW) <input id="sys_wind_cap" type="number" step="1"></label>
-      <p class="note" style="margin: 2px 0 6px;">This is the chart’s x-axis sweep point, so it has no range.</p>
-      <label>Max wind capacity for chart (GW) <input id="sys_max_wind" type="number" step="5"></label>
-      <label class="rng"><span>Demand growth (%)</span> <input id="g_demand" type="number" step="1"> <input id="g_demand_min" type="number" step="1" aria-label="Demand growth min"> <input id="g_demand_max" type="number" step="1" aria-label="Demand growth max"></label>
-    </fieldset>
-
-    <fieldset><legend>Stochastic Simulation</legend>
-      <label>Random seed <input id="random_seed" type="number" step="1" value="42"></label>
-      <label>Iterations <input id="iterations" type="number" min="100" max="5000" step="100" value="1000"></label>
-      <label>Vary
-        <select id="vary_mode" style="width: 140px; padding: 2px;">
-          <option value="Both" selected>Both</option>
+      <label><button type="button" class="hint-term" data-help="lole">Reliability standard</button>, in hours a year when demand may exceed supply <input id="reliability_hours" type="number" step="0.1" min="0"></label>
+      <label>Gas backup size when the automatic choice is off (gigawatts) <input id="sys_gas_cap" type="number" step="1"></label>
+      <p class="note">The fixed gas size is used only when the automatic choice is off. When it is on, the model picks the gas size for each case.</p>
+      <label>Number of simulated years <input id="iterations" type="number" min="100" max="5000" step="100" value="1000"></label>
+      <label>Starting number for the random draws <input id="random_seed" type="number" step="1" value="42"></label>
+      <label>What the simulation changes
+        <select id="vary_mode">
+          <option value="Both" selected>Weather and assumptions</option>
           <option value="Weather only">Weather only</option>
           <option value="Assumptions only">Assumptions only</option>
         </select>
       </label>
-      <button id="run_mc_btn" type="button" style="margin-top: 5px; width: 100%; font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px; padding: 6px;">Run simulated years</button>
-    </fieldset>
-    
-    <div style="font-weight: 600; font-size: 0.85rem; margin-top: 8px;">Histogram Sliders (relative hours):</div>
+    </div>
+    <button id="run_mc_btn" type="button" style="margin-top: 8px; width: 100%; font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px;">Run simulated years</button>
+    <button id="copy">Copy link with these assumptions</button>
+    <button id="reset">Reset to defaults</button>
+  </fieldset>
+
+  <h2>Assumptions</h2>
+  <p class="note">Each assumption appears once. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Installed wind capacity is the point marked on the chart, so it has no range.</p>
+  <div class="param-scroll">
+    <table class="param-table">
+      <thead>
+        <tr><th>Assumption</th><th>Usual value</th><th>Minimum</th><th>Maximum</th><th>Units</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Average electricity demand</td><td data-label="Value"><input id="sys_avg_demand" type="number" step="0.1"></td><td data-label="Min"><input id="sys_avg_demand_min" type="number" step="0.1"></td><td data-label="Max"><input id="sys_avg_demand_max" type="number" step="0.1"></td><td data-label="Units">gigawatts</td></tr>
+        <tr><td>Demand growth</td><td data-label="Value"><input id="g_demand" type="number" step="1"></td><td data-label="Min"><input id="g_demand_min" type="number" step="1"></td><td data-label="Max"><input id="g_demand_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td>Installed wind capacity</td><td data-label="Value"><input id="sys_wind_cap" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">gigawatts</td></tr>
+        <tr><td>Weighted average cost of capital</td><td data-label="Value"><input id="wacc" type="number" step="0.1"></td><td data-label="Min"><input id="wacc_min" type="number" step="0.1"></td><td data-label="Max"><input id="wacc_max" type="number" step="0.1"></td><td data-label="Units">percent</td></tr>
+        <tr><td>Value of lost load</td><td data-label="Value"><input id="voll" type="number" step="1000"></td><td data-label="Min"><input id="voll_min" type="number" step="1000"></td><td data-label="Max"><input id="voll_max" type="number" step="1000"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td>Wind capital cost</td><td data-label="Value"><input id="w_capex" type="number" step="10"></td><td data-label="Min"><input id="w_capex_min" type="number" step="10"></td><td data-label="Max"><input id="w_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
+        <tr><td>Wind operating lifetime</td><td data-label="Value"><input id="w_life" type="number" step="1"></td><td data-label="Min"><input id="w_life_min" type="number" step="1"></td><td data-label="Max"><input id="w_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
+        <tr><td>Wind fixed operations and maintenance</td><td data-label="Value"><input id="w_fom" type="number" step="1"></td><td data-label="Min"><input id="w_fom_min" type="number" step="1"></td><td data-label="Max"><input id="w_fom_max" type="number" step="1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
+        <tr><td>Wind variable operations and maintenance</td><td data-label="Value"><input id="w_vom" type="number" step="0.5"></td><td data-label="Min"><input id="w_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="w_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td>Typical share of rated wind output</td><td data-label="Value"><input id="w_cf" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">percent</td></tr>
+        <tr><td>Extra wind output compared with the recorded year</td><td data-label="Value"><input id="w_cf_uplift" type="number" step="1"></td><td data-label="Min"><input id="w_cf_uplift_min" type="number" step="1"></td><td data-label="Max"><input id="w_cf_uplift_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td>Combined-cycle gas turbine capital cost</td><td data-label="Value"><input id="g_capex" type="number" step="10"></td><td data-label="Min"><input id="g_capex_min" type="number" step="10"></td><td data-label="Max"><input id="g_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
+        <tr><td>Combined-cycle gas turbine operating lifetime</td><td data-label="Value"><input id="g_life" type="number" step="1"></td><td data-label="Min"><input id="g_life_min" type="number" step="1"></td><td data-label="Max"><input id="g_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
+        <tr><td>Combined-cycle gas turbine fixed operations and maintenance</td><td data-label="Value"><input id="g_fom" type="number" step="1"></td><td data-label="Min"><input id="g_fom_min" type="number" step="1"></td><td data-label="Max"><input id="g_fom_max" type="number" step="1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
+        <tr><td>Combined-cycle gas turbine variable operations and maintenance</td><td data-label="Value"><input id="g_vom" type="number" step="0.5"></td><td data-label="Min"><input id="g_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="g_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td>Combined-cycle gas turbine efficiency</td><td data-label="Value"><input id="g_eff" type="number" step="1"></td><td data-label="Min"><input id="g_eff_min" type="number" step="1"></td><td data-label="Max"><input id="g_eff_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td>Natural gas price</td><td data-label="Value"><input id="g_price" type="number" step="1"></td><td data-label="Min"><input id="g_price_min" type="number" step="1"></td><td data-label="Max"><input id="g_price_max" type="number" step="1"></td><td data-label="Units">pence per therm</td></tr>
+        <tr><td>Carbon price</td><td data-label="Value"><input id="g_carbon" type="number" step="1"></td><td data-label="Min"><input id="g_carbon_min" type="number" step="1"></td><td data-label="Max"><input id="g_carbon_max" type="number" step="1"></td><td data-label="Units">pounds per tonne of carbon dioxide</td></tr>
+        <tr><td>Carbon released when gas is burned</td><td data-label="Value"><input id="g_ef" type="number" step="0.001"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">tonnes of carbon dioxide per megawatt-hour of gas</td></tr>
+        <tr><td>Combined-cycle gas turbine start cost</td><td data-label="Value"><input id="g_start" type="number" step="1"></td><td data-label="Min"><input id="g_start_min" type="number" step="1"></td><td data-label="Max"><input id="g_start_max" type="number" step="1"></td><td data-label="Units">pounds per megawatt per start</td></tr>
+        <tr><td>Extra combined-cycle start cost in the yearly pattern model</td><td data-label="Value"><input id="g_cycle" type="number" step="0.5"></td><td data-label="Min"><input id="g_cycle_min" type="number" step="0.5"></td><td data-label="Max"><input id="g_cycle_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td>Open-cycle gas turbine capital cost</td><td data-label="Value"><input id="o_capex" type="number" step="10"></td><td data-label="Min"><input id="o_capex_min" type="number" step="10"></td><td data-label="Max"><input id="o_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
+        <tr><td>Open-cycle gas turbine operating lifetime</td><td data-label="Value"><input id="o_life" type="number" step="1"></td><td data-label="Min"><input id="o_life_min" type="number" step="1"></td><td data-label="Max"><input id="o_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
+        <tr><td>Open-cycle gas turbine fixed operations and maintenance</td><td data-label="Value"><input id="o_fom" type="number" step="0.1"></td><td data-label="Min"><input id="o_fom_min" type="number" step="0.1"></td><td data-label="Max"><input id="o_fom_max" type="number" step="0.1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
+        <tr><td>Open-cycle gas turbine variable operations and maintenance</td><td data-label="Value"><input id="o_vom" type="number" step="0.5"></td><td data-label="Min"><input id="o_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="o_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td>Open-cycle gas turbine efficiency</td><td data-label="Value"><input id="o_eff" type="number" step="1"></td><td data-label="Min"><input id="o_eff_min" type="number" step="1"></td><td data-label="Max"><input id="o_eff_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td>Lowest running share shown on the cost chart</td><td data-label="Value"><input id="x_min" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">percent</td></tr>
+        <tr><td>Highest running share shown on the cost chart</td><td data-label="Value"><input id="x_max" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">percent</td></tr>
+        <tr><td>Top of the cost chart</td><td data-label="Value"><input id="y_max" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">pence per kilowatt-hour, zero means automatic</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note">
+    <b>What this yearly picture leaves out.</b> The simple yearly chart treats wind and demand as if they were unrelated, and it does not follow the hours in order. The random simulation does follow real hours. Gas backup is sized so that demand exceeds supply for no more than the reliability hours, usually 3 hours a year, and is then split between combined-cycle and open-cycle plants by comparing their yearly and running costs. Combined-cycle cost figures are starting numbers for discussion, not official statistics. Open-cycle figures follow the government Electricity Generation Costs 2023 where a published number exists.
+  </div>
+</div>
+
+<div id="tab_distributions" class="tab-panel" role="tabpanel" hidden>
+  <fieldset>
+    <legend>Year of real grid data</legend>
+    <label>Year
+      <select id="selected_year_distributions">
+        <option value="Custom">My own pattern</option>
+        <option value="2025">2025</option>
+        <option value="2024">2024</option>
+        <option value="2023">2023</option>
+        <option value="2022" selected>2022</option>
+        <option value="2021">2021</option>
+        <option value="2020">2020</option>
+        <option value="2019">2019</option>
+        <option value="2018">2018</option>
+        <option value="2017">2017</option>
+        <option value="2016">2016</option>
+        <option value="2015">2015</option>
+        <option value="2014">2014</option>
+        <option value="2013">2013</option>
+        <option value="2012">2012</option>
+      </select>
+    </label>
+  </fieldset>
+  <div class="hist-charts-container">
+    <div id="wind-hist-chart"></div>
+    <div id="demand-hist-chart"></div>
+  </div>
+  <div class="chart-key">Share of rated wind output is how much of a wind farm’s full output is delivered in an hour.</div>
+  <div style="font-weight: 600; font-size: 0.9rem; margin-top: 8px;">Sliders for how many hours fall in each band</div>
+  <div class="param-scroll">
     <table class="hist-table">
       <thead>
         <tr>
-          <th style="width: 5%">Bin</th>
-          <th style="width: 15%">Wind CF</th>
-          <th style="width: 32%">Wind Share</th>
-          <th style="width: 16%">Demand %</th>
-          <th style="width: 32%">Demand Share</th>
+          <th>Band</th>
+          <th>Share of rated wind output</th>
+          <th>Share of hours</th>
+          <th>Demand compared with the average</th>
+          <th>Share of hours</th>
         </tr>
       </thead>
       <tbody id="hist-table-body"></tbody>
     </table>
   </div>
+</div>
 
-  <div>
-    <div class="hist-charts-container">
-      <div id="wind-hist-chart" style="height: 150px; flex: 1; background: #fff; border: 1px solid #ddd; border-radius: 8px;"></div>
-      <div id="demand-hist-chart" style="height: 150px; flex: 1; background: #fff; border: 1px solid #ddd; border-radius: 8px;"></div>
-    </div>
-    
-    <div class="system-charts">
-      <div id="sys_energy_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 380px;"></div>
-      <div id="sys_cost_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 380px;"></div>
-    </div>
-    <div id="sys_tornado_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 380px; margin-bottom: 12px; display: none;"></div>
-    <div id="sys_summary" style="margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5;"></div>
-    <div class="note">
-      <b>System over a Year Caveats.</b> Wind output and demand are treated as mathematically independent distributions in this simplified analysis (in reality, UK winter is both windier and has higher demand, which creates correlations). The histogram model ignores chronological order, meaning it cannot model the duration of calm spells, and no energy storage is represented. By default, gas backup is auto-sized to the reliability standard (3 hours/year LOLE) and split between CCGT and OCGT by a screening curve; turn the switch off to use a fixed total capacity. CCGT defaults remain illustrative placeholders; OCGT defaults follow DESNZ Electricity Generation Costs 2023 where sourced.
-    </div>
+<div id="tab_lcoe" class="tab-panel" role="tabpanel" hidden>
+  <div id="chart" class="chart-box"></div>
+  <div class="chart-key">This chart shows the <button type="button" class="hint-term" data-help="lcoe">levelised cost of electricity</button> against how fully the plant runs, for wind and a <button type="button" class="hint-term" data-help="ccgt">combined-cycle gas turbine</button>.</div>
+  <div id="summary"></div>
+  <div class="note">
+    <b>How this cost is worked out.</b> Costs are shown in pence per kilowatt-hour. The yearly capital charge uses the capital recovery factor, which turns the build cost into a yearly payment over the plant’s life at the chosen interest rate. That yearly cost is spread over the electricity produced, then running costs are added.
+    One therm of gas is 29.3071 kilowatt-hours. Gas fuel cost depends on the gas price and how efficiently the plant turns gas into electricity. Carbon cost depends on how much carbon the gas releases and the carbon price.<br>
+    <b>Wind and combined-cycle cost numbers are starting figures for discussion, not official statistics.</b> Open-cycle figures follow the government Electricity Generation Costs 2023 where a published number exists; see the guide.
+    This is the cost of generating the electricity, not the price on a household bill.
   </div>
 </div>
 
-<h2>2. Single Point Analysis (LCOE against Utilisation)</h2>
-<div class="wrap">
-  <div>
-    <fieldset><legend>Finance</legend>
-      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
-      <label class="rng"><span>Discount rate / WACC (%)</span> <input id="wacc" type="number" step="0.1"> <input id="wacc_min" type="number" step="0.1" aria-label="WACC min"> <input id="wacc_max" type="number" step="0.1" aria-label="WACC max"></label>
-      <label class="rng"><span>Value of lost load (£/MWh)</span> <input id="voll" type="number" step="1000"> <input id="voll_min" type="number" step="1000" aria-label="VoLL min"> <input id="voll_max" type="number" step="1000" aria-label="VoLL max"></label>
-    </fieldset>
-
-    <fieldset><legend>Wind</legend>
-      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
-      <label class="rng"><span>Capital cost (£/kW)</span> <input id="w_capex" type="number" step="10"> <input id="w_capex_min" type="number" step="10" aria-label="Wind capex min"> <input id="w_capex_max" type="number" step="10" aria-label="Wind capex max"></label>
-      <label class="rng"><span>Lifetime (years)</span> <input id="w_life" type="number" step="1"> <input id="w_life_min" type="number" step="1" aria-label="Wind life min"> <input id="w_life_max" type="number" step="1" aria-label="Wind life max"></label>
-      <label class="rng"><span>Fixed O&amp;M (£/kW/yr)</span> <input id="w_fom" type="number" step="1"> <input id="w_fom_min" type="number" step="1" aria-label="Wind FOM min"> <input id="w_fom_max" type="number" step="1" aria-label="Wind FOM max"></label>
-      <label class="rng"><span>Variable O&amp;M (£/MWh)</span> <input id="w_vom" type="number" step="0.5"> <input id="w_vom_min" type="number" step="0.5" aria-label="Wind VOM min"> <input id="w_vom_max" type="number" step="0.5" aria-label="Wind VOM max"></label>
-      <label>Typical capacity factor (%) <input id="w_cf" type="number" step="1"></label>
-      <label class="rng"><span>Wind CF uplift (%)</span> <input id="w_cf_uplift" type="number" step="1"> <input id="w_cf_uplift_min" type="number" step="1" aria-label="CF uplift min"> <input id="w_cf_uplift_max" type="number" step="1" aria-label="CF uplift max"></label>
-    </fieldset>
-
-    <fieldset><legend>Gas (CCGT)</legend>
-      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
-      <label class="rng"><span>Capital cost (£/kW)</span> <input id="g_capex" type="number" step="10"> <input id="g_capex_min" type="number" step="10" aria-label="CCGT capex min"> <input id="g_capex_max" type="number" step="10" aria-label="CCGT capex max"></label>
-      <label class="rng"><span>Lifetime (years)</span> <input id="g_life" type="number" step="1"> <input id="g_life_min" type="number" step="1" aria-label="CCGT life min"> <input id="g_life_max" type="number" step="1" aria-label="CCGT life max"></label>
-      <label class="rng"><span>Fixed O&amp;M (£/kW/yr)</span> <input id="g_fom" type="number" step="1"> <input id="g_fom_min" type="number" step="1" aria-label="CCGT FOM min"> <input id="g_fom_max" type="number" step="1" aria-label="CCGT FOM max"></label>
-      <label class="rng"><span>Variable O&amp;M (£/MWh)</span> <input id="g_vom" type="number" step="0.5"> <input id="g_vom_min" type="number" step="0.5" aria-label="CCGT VOM min"> <input id="g_vom_max" type="number" step="0.5" aria-label="CCGT VOM max"></label>
-      <label class="rng"><span>Efficiency, HHV-ish (%)</span> <input id="g_eff" type="number" step="1"> <input id="g_eff_min" type="number" step="1" aria-label="CCGT efficiency min"> <input id="g_eff_max" type="number" step="1" aria-label="CCGT efficiency max"></label>
-      <label class="rng"><span>Gas price (p/therm)</span> <input id="g_price" type="number" step="1"> <input id="g_price_min" type="number" step="1" aria-label="Gas price min"> <input id="g_price_max" type="number" step="1" aria-label="Gas price max"></label>
-      <label class="rng"><span>Carbon price (£/tCO₂)</span> <input id="g_carbon" type="number" step="1"> <input id="g_carbon_min" type="number" step="1" aria-label="Carbon price min"> <input id="g_carbon_max" type="number" step="1" aria-label="Carbon price max"></label>
-      <label>Emissions (tCO₂/MWh gas) <input id="g_ef" type="number" step="0.001"></label>
-      <label class="rng"><span>Cycling cost, hourly (£/MW/start)</span> <input id="g_start" type="number" step="1"> <input id="g_start_min" type="number" step="1" aria-label="CCGT start min"> <input id="g_start_max" type="number" step="1" aria-label="CCGT start max"></label>
-      <label class="rng"><span>Cycling adder, histogram (£/MWh)</span> <input id="g_cycle" type="number" step="0.5"> <input id="g_cycle_min" type="number" step="0.5" aria-label="CCGT cycle min"> <input id="g_cycle_max" type="number" step="0.5" aria-label="CCGT cycle max"></label>
-    </fieldset>
-
-    <fieldset><legend>Gas (OCGT peaker)</legend>
-      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
-      <label class="rng"><span>Capital cost (£/kW)</span> <input id="o_capex" type="number" step="10"> <input id="o_capex_min" type="number" step="10" aria-label="OCGT capex min"> <input id="o_capex_max" type="number" step="10" aria-label="OCGT capex max"></label>
-      <label class="rng"><span>Lifetime (years)</span> <input id="o_life" type="number" step="1"> <input id="o_life_min" type="number" step="1" aria-label="OCGT life min"> <input id="o_life_max" type="number" step="1" aria-label="OCGT life max"></label>
-      <label class="rng"><span>Fixed O&amp;M (£/kW/yr)</span> <input id="o_fom" type="number" step="0.1"> <input id="o_fom_min" type="number" step="0.1" aria-label="OCGT FOM min"> <input id="o_fom_max" type="number" step="0.1" aria-label="OCGT FOM max"></label>
-      <label class="rng"><span>Variable O&amp;M (£/MWh)</span> <input id="o_vom" type="number" step="0.5"> <input id="o_vom_min" type="number" step="0.5" aria-label="OCGT VOM min"> <input id="o_vom_max" type="number" step="0.5" aria-label="OCGT VOM max"></label>
-      <label class="rng"><span>Efficiency, HHV-ish (%)</span> <input id="o_eff" type="number" step="1"> <input id="o_eff_min" type="number" step="1" aria-label="OCGT efficiency min"> <input id="o_eff_max" type="number" step="1" aria-label="OCGT efficiency max"></label>
-      <p class="note">Min and Max are the ±2σ points of the Monte Carlo normal draws. Draws are clipped only to physical limits, not back to Min/Max.</p>
-    </fieldset>
-
-    <fieldset><legend>Chart</legend>
-      <label>Min utilisation (%) <input id="x_min" type="number" step="1"></label>
-      <label>Max utilisation (%) <input id="x_max" type="number" step="1"></label>
-      <label>Max y-axis (p/kWh, 0 = auto) <input id="y_max" type="number" step="1"></label>
-    </fieldset>
-
-    <button id="copy">Copy link with these assumptions</button>
-    <button id="reset">Reset to defaults</button>
-  </div>
-
-  <div>
-    <div id="chart"></div>
-    <div id="summary"></div>
-    <div class="note">
-      <b>Method.</b> Shown in pence per kWh (£/MWh ÷ 10). Cost per MWh = (capital cost × capital recovery factor + fixed O&amp;M) ÷ (8.76 × utilisation) + variable O&amp;M + fuel + carbon.
-      Capital recovery factor = r(1+r)<sup>n</sup> ÷ ((1+r)<sup>n</sup> − 1). 1 therm = 29.3071 kWh.
-      Gas fuel cost per MWh of electricity = gas £/MWh ÷ efficiency; carbon = emissions factor × carbon price ÷ efficiency.<br>
-      <b>Wind and CCGT cost numbers remain illustrative placeholders.</b> OCGT defaults follow DESNZ Electricity Generation Costs 2023 where sourced; see the README. Replace them with the numbers you both agree on.
-      This ignores system costs (backup, balancing, grid), curtailment, decommissioning, taxes and subsidies. It is the cost of generating the electricity, not a retail price: a household bill also adds network charges, supplier costs, policy levies and 5% VAT.
-    </div>
-  </div>
-</div>
+<div id="info_bubble" class="info-bubble" role="tooltip"></div>
 
 <footer class="version-footer" id="app_version_footer"></footer>
+
 
 <script>
 const APP_VERSION = "1.8";
@@ -248,7 +278,8 @@ const DEFAULTS = {
   random_seed: 42,
   iterations: 1000,
   vary_mode: 'Both',
-  selected_year: '2022'
+  selected_year: '2022',
+  tab: 'main'
 };
 
 const WIND_DEFAULTS = [12, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3];
@@ -327,6 +358,8 @@ function load() {
     }
   });
   syncAutoGasUI();
+  syncYearMirrors();
+  showTab(el('tab') ? el('tab').value : 'main', false);
 }
 
 function vals() {
@@ -336,7 +369,7 @@ function vals() {
     if (element) {
       if (id === 'auto_gas') {
         v[id] = element.checked ? 1 : 0;
-      } else if (id === 'selected_year' || id === 'vary_mode') {
+      } else if (id === 'selected_year' || id === 'vary_mode' || id === 'tab') {
         v[id] = element.value;
       } else {
         v[id] = parseFloat(element.value) || 0;
@@ -615,27 +648,27 @@ function getPercentile(sortedArray, pct) {
 }
 
 const RANGE_PARAMS = [
-  { key: 'wacc', label: 'WACC' },
-  { key: 'voll', label: 'VoLL' },
-  { key: 'w_capex', label: 'Wind capex' },
+  { key: 'wacc', label: 'Weighted average cost of capital' },
+  { key: 'voll', label: 'Value of lost load' },
+  { key: 'w_capex', label: 'Wind capital cost' },
   { key: 'w_life', label: 'Wind lifetime' },
-  { key: 'w_fom', label: 'Wind FOM' },
-  { key: 'w_vom', label: 'Wind VOM' },
-  { key: 'w_cf_uplift', label: 'Wind CF uplift' },
-  { key: 'g_capex', label: 'Gas capex' },
-  { key: 'g_life', label: 'Gas lifetime' },
-  { key: 'g_fom', label: 'Gas FOM' },
-  { key: 'g_vom', label: 'Gas VOM' },
-  { key: 'g_eff', label: 'Gas efficiency' },
+  { key: 'w_fom', label: 'Wind fixed operations and maintenance' },
+  { key: 'w_vom', label: 'Wind variable operations and maintenance' },
+  { key: 'w_cf_uplift', label: 'Extra wind output compared with the recorded year' },
+  { key: 'g_capex', label: 'Combined-cycle capital cost' },
+  { key: 'g_life', label: 'Combined-cycle lifetime' },
+  { key: 'g_fom', label: 'Combined-cycle fixed operations and maintenance' },
+  { key: 'g_vom', label: 'Combined-cycle variable operations and maintenance' },
+  { key: 'g_eff', label: 'Combined-cycle efficiency' },
   { key: 'g_price', label: 'Gas price' },
   { key: 'g_carbon', label: 'Carbon price' },
-  { key: 'g_start', label: 'CCGT start cost' },
-  { key: 'g_cycle', label: 'CCGT cycle adder' },
-  { key: 'o_capex', label: 'OCGT capex' },
-  { key: 'o_life', label: 'OCGT lifetime' },
-  { key: 'o_fom', label: 'OCGT FOM' },
-  { key: 'o_vom', label: 'OCGT VOM' },
-  { key: 'o_eff', label: 'OCGT efficiency' },
+  { key: 'g_start', label: 'Combined-cycle start cost' },
+  { key: 'g_cycle', label: 'Extra combined-cycle start cost in the yearly pattern model' },
+  { key: 'o_capex', label: 'Open-cycle capital cost' },
+  { key: 'o_life', label: 'Open-cycle lifetime' },
+  { key: 'o_fom', label: 'Open-cycle fixed operations and maintenance' },
+  { key: 'o_vom', label: 'Open-cycle variable operations and maintenance' },
+  { key: 'o_eff', label: 'Open-cycle efficiency' },
   { key: 'sys_avg_demand', label: 'Average demand' },
   { key: 'g_demand', label: 'Demand growth' }
 ];
@@ -666,14 +699,14 @@ function validateRanges(v) {
   RANGE_PARAMS.forEach(p => {
     const c = v[p.key], mn = v[p.key + '_min'], mx = v[p.key + '_max'];
     if (!(mn <= c && c <= mx)) {
-      warnings.push(`${p.label}: need Min (${mn}) ≤ central (${c}) ≤ Max (${mx})`);
+      warnings.push(`${p.label}: the usual value (${c}) needs to sit between the minimum (${mn}) and the maximum (${mx})`);
     }
   });
   const box = el('range_warnings');
   if (box) {
     if (warnings.length) {
       box.style.display = 'block';
-      box.innerHTML = '⚠️ Range warning: ' + warnings.join('; ');
+      box.innerHTML = 'Please check these ranges: ' + warnings.join('; ');
     } else {
       box.style.display = 'none';
       box.innerHTML = '';
@@ -923,7 +956,7 @@ function runTornado(v) {
     const labels = rows.map(r => r.label).reverse();
     const lows = rows.map(r => r.low - baseCost).reverse();
     const widths = rows.map(r => r.swing).reverse();
-    const hover = rows.map(r => `Min→${r.cMin.toFixed(2)} / Max→${r.cMax.toFixed(2)} p/kWh (base ${baseCost.toFixed(2)})`).reverse();
+    const hover = rows.map(r => `At the minimum: ${r.cMin.toFixed(2)} pence. At the maximum: ${r.cMax.toFixed(2)} pence. Usual cost: ${baseCost.toFixed(2)} pence per kilowatt-hour.`).reverse();
     Plotly.react('sys_tornado_chart', [{
       y: labels,
       x: widths,
@@ -932,7 +965,7 @@ function runTornado(v) {
       type: 'bar',
       marker: { color: '#2b6cb0' },
       customdata: hover,
-      hovertemplate: '%{y}: swing %{x:.2f} p/kWh<br>%{customdata}<extra></extra>'
+      hovertemplate: '%{y}: cost changes by %{x:.2f} pence per kilowatt-hour<br>%{customdata}<extra></extra>'
     }, {
       y: labels,
       x: labels.map(() => 0),
@@ -942,9 +975,9 @@ function runTornado(v) {
       hoverinfo: 'skip',
       showlegend: false
     }], {
-      title: { text: `Tornado sensitivity at ${v.sys_wind_cap} GW (selected-year hourly; base ${baseCost.toFixed(2)} p/kWh; always compare to worst-case MC)`, font: { size: 12, color: '#333' } },
+      title: { text: `How much each assumption moves the yearly cost, at ${v.sys_wind_cap} gigawatts of wind. Usual cost ${baseCost.toFixed(2)} pence per kilowatt-hour.`, font: { size: 12, color: '#333' } },
       margin: { t: 40, r: 20, b: 40, l: 120 },
-      xaxis: { title: 'System cost swing vs central (p/kWh)', fixedrange: true, zeroline: true },
+      xaxis: { title: 'Change in yearly cost (pence per kilowatt-hour)', fixedrange: true, zeroline: true },
       yaxis: { fixedrange: true, automargin: true },
       bargap: 0.15,
       showlegend: false,
@@ -1136,11 +1169,11 @@ function draw() {
     y: w_norm.map(x => x * 100),
     type: 'bar',
     marker: { color: '#1f9d55' },
-    hovertemplate: '%{x:.2f}% CF: %{y:.1f}% of hours<extra></extra>'
+    hovertemplate: '%{x:.2f}% of rated output: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: 'Wind CF Distribution', font: { size: 11 } },
-    xaxis: { ...commonHistLayout.xaxis, title: 'Capacity Factor (%)' }
+    title: { text: 'How often wind runs at each share of full output', font: { size: 11 } },
+    xaxis: { ...commonHistLayout.xaxis, title: 'Share of rated wind output (%)' }
   }, { responsive: true, displaylogo: false, displayModeBar: false });
 
   Plotly.react('demand-hist-chart', [{
@@ -1148,10 +1181,10 @@ function draw() {
     y: d_norm.map(x => x * 100),
     type: 'bar',
     marker: { color: '#4a5568' },
-    hovertemplate: '%{x:.2f}% of avg: %{y:.1f}% of hours<extra></extra>'
+    hovertemplate: '%{x:.2f}% of average demand: %{y:.1f}% of hours<extra></extra>'
   }], {
     ...commonHistLayout,
-    title: { text: 'Demand Distribution', font: { size: 11 } },
+    title: { text: 'How often demand sits at each level', font: { size: 11 } },
     xaxis: { ...commonHistLayout.xaxis, title: '% of Average Demand' }
   }, { responsive: true, displaylogo: false, displayModeBar: false });
 
@@ -1181,52 +1214,52 @@ function draw() {
 
   const tracesA = [
     {
-      x: ['Demand', 'System Energy'],
+      x: ['Demand', 'Electricity supplied'],
       y: [E_D_TWh, 0],
       name: 'Demand',
       type: 'bar',
       marker: { color: '#4a5568' },
-      hovertemplate: '%{y:.2f} TWh/yr<extra>Demand</extra>'
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Demand</extra>'
     },
     {
-      x: ['Demand', 'System Energy'],
+      x: ['Demand', 'Electricity supplied'],
       y: [0, E_U_TWh],
-      name: 'Wind Used',
+      name: 'Wind electricity used',
       type: 'bar',
       marker: { color: '#1f9d55' },
-      hovertemplate: '%{y:.2f} TWh/yr<extra>Wind Used</extra>'
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Wind electricity used</extra>'
     },
     {
-      x: ['Demand', 'System Energy'],
+      x: ['Demand', 'Electricity supplied'],
       y: [0, E_CCGT_TWh],
-      name: 'CCGT Backup',
+      name: 'Combined-cycle backup',
       type: 'bar',
       marker: { color: '#d9480f' },
-      hovertemplate: '%{y:.2f} TWh/yr<extra>CCGT Backup</extra>'
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Combined-cycle backup</extra>'
     },
     {
-      x: ['Demand', 'System Energy'],
+      x: ['Demand', 'Electricity supplied'],
       y: [0, E_OCGT_TWh],
-      name: 'OCGT Backup',
+      name: 'Open-cycle backup',
       type: 'bar',
       marker: { color: '#c05621' },
-      hovertemplate: '%{y:.2f} TWh/yr<extra>OCGT Backup</extra>'
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Open-cycle backup</extra>'
     },
     {
-      x: ['Demand', 'System Energy'],
+      x: ['Demand', 'Electricity supplied'],
       y: [0, E_C_TWh],
-      name: 'Curtailed Wind',
+      name: 'Wind that could not be used',
       type: 'bar',
       marker: { color: '#adb5bd' },
-      hovertemplate: '%{y:.2f} TWh/yr<extra>Curtailed Wind</extra>'
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Wind that could not be used</extra>'
     }
   ];
 
   const layoutA = {
-    title: { text: 'Annual Energy Breakdown', font: { size: 12, color: '#333' } },
+    title: { text: 'Where the year’s electricity comes from', font: { size: 12, color: '#333' } },
     margin: { t: 40, r: 20, b: 120, l: 50 },
     barmode: 'stack',
-    yaxis: { title: 'Energy (TWh/yr)', rangemode: 'tozero', fixedrange: true },
+    yaxis: { title: 'Electricity in a year (terawatt-hours)', rangemode: 'tozero', fixedrange: true },
     xaxis: { fixedrange: true },
     legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
     hovermode: 'x unified',
@@ -1262,32 +1295,32 @@ function draw() {
     {
       x: wind_caps,
       y: system_costs,
-      name: 'System Cost (Independent)',
+      name: 'Yearly cost, treating wind and demand as unrelated',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#2b6cb0', width: 3 },
       yaxis: 'y1',
-      hovertemplate: '%{y:.2f}p/kWh<extra>System Cost</extra>'
+      hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Yearly cost</extra>'
     },
     {
       x: wind_caps,
       y: gas_utils,
-      name: 'Gas Utilisation',
+      name: 'How fully the gas plants run',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#d9480f', width: 2, dash: 'dash' },
       yaxis: 'y2',
-      hovertemplate: '%{y:.1f}%<extra>Gas Utilisation</extra>'
+      hovertemplate: '%{y:.1f}%<extra>How fully the gas plants run</extra>'
     },
     {
       x: wind_caps,
       y: wind_shares,
-      name: 'Wind Share',
+      name: 'Share of demand met by wind',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#1f9d55', width: 2, dash: 'dot' },
       yaxis: 'y2',
-      hovertemplate: '%{y:.1f}%<extra>Wind Share</extra>'
+      hovertemplate: '%{y:.1f}%<extra>Share of demand met by wind</extra>'
     }
   ];
 
@@ -1295,12 +1328,12 @@ function draw() {
     tracesB.push({
       x: mcResults.x_points,
       y: mcResults.med_line,
-      name: 'Monte Carlo Median',
+      name: 'Simulation median',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#10b981', width: 2.5 },
       yaxis: 'y1',
-      hovertemplate: '%{y:.2f}p/kWh<extra>MC Median</extra>'
+      hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Simulation median</extra>'
     });
     tracesB.push({
       x: [...mcResults.x_points, ...[...mcResults.x_points].reverse()],
@@ -1308,38 +1341,38 @@ function draw() {
       fill: 'toself',
       fillcolor: 'rgba(16, 185, 129, 0.12)',
       line: { color: 'transparent' },
-      name: 'P10 - P90 Stochastic Range',
+      name: '10th to 90th percentile range',
       showlegend: true,
       yaxis: 'y1'
     });
     tracesB.push({
       x: mcResults.x_points,
       y: mcResults.p99_line,
-      name: 'Monte Carlo P99',
+      name: 'Simulation 99th percentile',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#f59e0b', width: 2, dash: 'dash' },
       yaxis: 'y1',
-      hovertemplate: '%{y:.2f}p/kWh<extra>MC P99</extra>'
+      hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>99th percentile</extra>'
     });
     tracesB.push({
       x: mcResults.x_points,
       y: mcResults.max_line,
-      name: 'Monte Carlo MAX (Worst Case)',
+      name: 'Simulation worst case',
       type: 'scatter',
       mode: 'lines',
       line: { color: '#ef4444', width: 3 },
       yaxis: 'y1',
-      hovertemplate: '%{y:.2f}p/kWh<extra>MC MAX</extra>'
+      hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Simulation worst case</extra>'
     });
   }
 
   const layoutB = {
-    title: { text: 'System Cost vs. Wind Capacity', font: { size: 12, color: '#333' } },
+    title: { text: 'Yearly cost as more wind is built', font: { size: 12, color: '#333' } },
     margin: { t: 40, r: 50, b: 120, l: 50 },
-    xaxis: { title: 'Installed wind capacity (GW)', fixedrange: true },
-    yaxis: { title: 'System cost (p/kWh)', rangemode: 'tozero', fixedrange: true },
-    yaxis2: { title: 'Gas util. / Wind share (%)', range: [0, 100], fixedrange: true, overlaying: 'y', side: 'right' },
+    xaxis: { title: 'Installed wind capacity (gigawatts)', fixedrange: true },
+    yaxis: { title: 'Yearly cost (pence per kilowatt-hour)', rangemode: 'tozero', fixedrange: true },
+    yaxis2: { title: 'Gas running share / wind share of demand (%)', range: [0, 100], fixedrange: true, overlaying: 'y', side: 'right' },
     legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
     shapes: [
       {
@@ -1366,58 +1399,59 @@ function draw() {
   const sys_cost = res_current.systemCost.toFixed(2);
   const peak_demand_val = D_levels[11].toFixed(1);
 
-  let summaryText = `At <b>${v.sys_wind_cap} GW</b> wind capacity: ` +
-    `wind share of demand is <b>${w_share}%</b>, ` +
-    `curtailment is <b>${curtail_pct}%</b> of available wind, ` +
-    `gas backup utilisation is <b>${gas_util_pct}%</b>, and ` +
-    `overall system cost is <b>${sys_cost} p/kWh</b>.<br>` +
-    `The wind capacity that minimises system cost in this range is <b>${optimal_wind} GW</b> (cost: <b>${min_cost.toFixed(2)} p/kWh</b>).<br>` +
-    `Peak demand (top bin level): <b>${peak_demand_val} GW</b>.`;
+  let summaryText = `With <b>${v.sys_wind_cap} gigawatts</b> of wind: ` +
+    `wind supplies <b>${w_share}%</b> of demand, ` +
+    `<b>${curtail_pct}%</b> of the wind that could have been generated is unused, ` +
+    `the gas plants run <b>${gas_util_pct}%</b> of the time they could run, and ` +
+    `the yearly cost is <b>${sys_cost} pence per kilowatt-hour</b>.<br>` +
+    `The wind capacity with the lowest yearly cost on this chart is <b>${optimal_wind} gigawatts</b> (cost: <b>${min_cost.toFixed(2)} pence per kilowatt-hour</b>).<br>` +
+    `Highest demand in the simple yearly picture: <b>${peak_demand_val} gigawatts</b>.`;
 
   if (v.auto_gas) {
-    summaryText += `<br>Auto-sized gas backup at this wind capacity: <b>${gasCapCurrent.toFixed(1)} GW</b> (reliability standard ${v.reliability_hours} h/yr).`;
+    summaryText += `<br>Gas backup chosen for this amount of wind: <b>${gasCapCurrent.toFixed(1)} gigawatts</b>, so that demand exceeds supply for no more than the ${infoTerm('lole', 'reliability standard')} of ${v.reliability_hours} hours a year.`;
   } else if (v.sys_gas_cap < D_levels[11]) {
-    summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas backup capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the peak demand of ${peak_demand_val} GW.</span>`;
+    summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">Warning: gas backup (${v.sys_gas_cap.toFixed(1)} gigawatts) is smaller than the highest demand (${peak_demand_val} gigawatts).</span>`;
   }
   const crossH = res_current.crossoverHours;
   const crossLabel = res_current.crossoverMode === 'all_ocgt'
-    ? 'all OCGT (OCGT cheaper on both fixed and running cost)'
+    ? 'all open-cycle plant, because open-cycle is cheaper both to keep ready and to run'
     : res_current.crossoverMode === 'all_ccgt'
-      ? 'all CCGT (CCGT cheaper on both fixed and running cost)'
-      : `<b>${crossH.toFixed(0)} h/yr</b> (${res_current.crossoverPct.toFixed(1)}%)`;
-  summaryText += `<br>Screening crossover utilisation: ${crossLabel}.`;
-  summaryText += `<br>Gas split at this wind capacity: CCGT <b>${(res_current.ccgtCap || 0).toFixed(1)} GW</b>, OCGT <b>${(res_current.ocgtCap || 0).toFixed(1)} GW</b>.`;
-  summaryText += `<br>Energy: CCGT <b>${E_CCGT_TWh.toFixed(2)} TWh</b>, OCGT <b>${E_OCGT_TWh.toFixed(2)} TWh</b>.`;
-  summaryText += `<br>Input VoLL: <b>£${v.voll.toLocaleString('en-GB')}/MWh</b>; implied VoLL from last MW of OCGT backup: <b>£${Math.round(impliedVollCentral).toLocaleString('en-GB')}/MWh</b> at ${v.reliability_hours} h/yr.`;
+      ? 'all combined-cycle plant, because combined-cycle is cheaper both to keep ready and to run'
+      : `<b>${crossH.toFixed(0)} hours a year</b> (${res_current.crossoverPct.toFixed(1)}% of the year)`;
+  summaryText += `<br>Plants that would run for fewer than ${crossLabel} are given to open-cycle gas. Plants that would run longer are given to combined-cycle gas.`;
+  summaryText += `<br>Gas split at this wind capacity: ${infoTerm('ccgt', 'combined-cycle gas turbine')} <b>${(res_current.ccgtCap || 0).toFixed(1)} gigawatts</b>, ${infoTerm('ocgt', 'open-cycle gas turbine')} <b>${(res_current.ocgtCap || 0).toFixed(1)} gigawatts</b>.`;
+  summaryText += `<br>Electricity from gas: combined-cycle <b>${E_CCGT_TWh.toFixed(2)} terawatt-hours</b>, open-cycle <b>${E_OCGT_TWh.toFixed(2)} terawatt-hours</b>.`;
+  summaryText += `<br>The ${infoTerm('voll', 'value of lost load')} you entered is <b>£${v.voll.toLocaleString('en-GB')} per megawatt-hour</b>. The value implied by the cost of the last bit of open-cycle backup is <b>£${Math.round(impliedVollCentral).toLocaleString('en-GB')} per megawatt-hour</b>, using ${v.reliability_hours} hours a year.`;
   if (res_current.E_Unserved > 0) {
-    summaryText += `<br>Deterministic unserved energy: <b>${res_current.E_Unserved.toFixed(0)} MWh/yr</b> (charged at VoLL).`;
+    summaryText += `<br>In the simple yearly picture, <b>${res_current.E_Unserved.toFixed(0)} megawatt-hours</b> of demand could not be met. That shortfall is charged at the value of lost load.`;
   }
 
   if (mcResults && mcResults.summary) {
     const s = mcResults.summary;
+    const varyLabel = mcResults.vary_mode === 'Weather only' ? 'weather only' : mcResults.vary_mode === 'Assumptions only' ? 'assumptions only' : 'weather and assumptions';
     summaryText += `<br><div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd; font-size: 0.85rem;">` +
-      `<b>Stochastic MC Outputs (${mcResults.iterations} iterations, Vary=${mcResults.vary_mode}, ${mcResults.N_weather} weather years):</b><br>` +
-      `• System Cost: Median <b>${s.median.toFixed(2)} p/kWh</b> (P10–P90: ${s.p10.toFixed(2)}–${s.p90.toFixed(2)}, P99: ${s.p99.toFixed(2)}, Worst case / Max: <span style="color: #e53e3e; font-weight: bold;">${s.max.toFixed(2)} p/kWh</span>)<br>` +
-      `• Gas Utilisation Range: <b>${s.gas_min.toFixed(1)}% – ${s.gas_max.toFixed(1)}%</b><br>` +
-      `• Curtailment Range: <b>${s.curt_min.toFixed(1)}% – ${s.curt_max.toFixed(1)}%</b><br>` +
-      `• Unserved energy: median <b>${s.unserved_mwh_median.toFixed(0)} MWh/yr</b> (${s.unserved_hrs_median.toFixed(0)} h/yr); worst case <b>${s.unserved_mwh_max.toFixed(0)} MWh/yr</b> (${s.unserved_hrs_max.toFixed(0)} h/yr)<br>` +
-      `• Worst-Case Firm Capacity Needed: <b>${s.worst_peak.toFixed(1)} GW</b>`;
+      `<b>Random simulation (${mcResults.iterations} simulated years, changing ${varyLabel}, using ${mcResults.N_weather} weather years):</b><br>` +
+      `• Yearly cost: simulation median <b>${s.median.toFixed(2)} pence per kilowatt-hour</b> (${infoTerm('pct', '10th to 90th percentile')}: ${s.p10.toFixed(2)} to ${s.p90.toFixed(2)}; ${infoTerm('p99', '99th percentile')}: ${s.p99.toFixed(2)}; simulation worst case: <span style="color: #e53e3e; font-weight: bold;">${s.max.toFixed(2)} pence per kilowatt-hour</span>)<br>` +
+      `• How fully the gas plants ran: <b>${s.gas_min.toFixed(1)}% to ${s.gas_max.toFixed(1)}%</b><br>` +
+      `• Wind that could not be used: <b>${s.curt_min.toFixed(1)}% to ${s.curt_max.toFixed(1)}%</b><br>` +
+      `• Demand that could not be met: simulation median <b>${s.unserved_mwh_median.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_median.toFixed(0)} hours); worst case <b>${s.unserved_mwh_max.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_max.toFixed(0)} hours)<br>` +
+      `• Largest gap between demand and wind in any simulated year: <b>${s.worst_peak.toFixed(1)} gigawatts</b>`;
     if (v.auto_gas) {
-      summaryText += `<br>• Auto-sized gas capacity: median <b>${s.gas_cap_median.toFixed(1)} GW</b>; worst case <b>${s.gas_cap_max.toFixed(1)} GW</b>`;
+      summaryText += `<br>• Gas backup size: simulation median <b>${s.gas_cap_median.toFixed(1)} gigawatts</b>; worst case <b>${s.gas_cap_max.toFixed(1)} gigawatts</b>`;
     } else if (v.sys_gas_cap < s.worst_peak) {
-      summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the worst-case peak residual demand of ${s.worst_peak.toFixed(1)} GW. Hours of unserved demand would occur!</span>`;
+      summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">Warning: gas backup (${v.sys_gas_cap.toFixed(1)} gigawatts) is smaller than the largest gap between demand and wind (${s.worst_peak.toFixed(1)} gigawatts). Some demand would go unmet.</span>`;
     }
-    summaryText += `<br>• Implied VoLL (OCGT): median <b>£${Math.round(s.implied_voll_median).toLocaleString('en-GB')}/MWh</b>; worst case <b>£${Math.round(s.implied_voll_max).toLocaleString('en-GB')}/MWh</b>`;
-    summaryText += `<br>• CCGT capacity: median <b>${s.ccgt_cap_median.toFixed(1)} GW</b>; worst case <b>${s.ccgt_cap_max.toFixed(1)} GW</b>`;
-    summaryText += `<br>• OCGT capacity: median <b>${s.ocgt_cap_median.toFixed(1)} GW</b>; worst case <b>${s.ocgt_cap_max.toFixed(1)} GW</b>`;
+    summaryText += `<br>• Value of lost load implied by open-cycle plant: simulation median <b>£${Math.round(s.implied_voll_median).toLocaleString('en-GB')} per megawatt-hour</b>; worst case <b>£${Math.round(s.implied_voll_max).toLocaleString('en-GB')} per megawatt-hour</b>`;
+    summaryText += `<br>• Combined-cycle capacity: simulation median <b>${s.ccgt_cap_median.toFixed(1)} gigawatts</b>; worst case <b>${s.ccgt_cap_max.toFixed(1)} gigawatts</b>`;
+    summaryText += `<br>• Open-cycle capacity: simulation median <b>${s.ocgt_cap_median.toFixed(1)} gigawatts</b>; worst case <b>${s.ocgt_cap_max.toFixed(1)} gigawatts</b>`;
     summaryText += `</div>`;
   }
 
   if (tornado && tornado.rows) {
     window.__tornado = tornado;
-    const top = tornado.rows.slice(0, 3).map(r => `${r.label} (swing ${r.swing.toFixed(2)} p/kWh)`).join('; ');
+    const top = tornado.rows.slice(0, 3).map(r => `${r.label} (changes the cost by ${r.swing.toFixed(2)} pence per kilowatt-hour)`).join('; ');
     console.log('TORNADO_TOP3', JSON.stringify(tornado.rows.slice(0, 3).map(r => ({ label: r.label, swing: r.swing, cMin: r.cMin, cMax: r.cMax, base: tornado.baseCost }))));
-    summaryText += `<br><div style="margin-top: 8px; font-size: 0.85rem;"><b>Tornado (top drivers at ${v.sys_wind_cap} GW, year ${tornado.year}):</b> ${top}. Worst-case MC max remains the planning stress metric.</div>`;
+    summaryText += `<br><div style="margin-top: 8px; font-size: 0.85rem;"><b>Assumptions that move the yearly cost most, at ${v.sys_wind_cap} gigawatts of wind, using ${tornado.year} hourly weather:</b> ${top}. The worst case across all the simulated years is the figure to plan for, because the lights must stay on even in the worst year.</div>`;
   }
 
   el('sys_summary').innerHTML = summaryText;
@@ -1453,15 +1487,15 @@ function draw() {
   };
 
   const tracesOriginal = [
-    { x: xs, y: wind, name: 'Wind', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Wind</extra>', line: { color: '#1f9d55', width: 3 } },
-    { x: xs, y: gas, name: 'Gas (CCGT)', mode: 'lines', hovertemplate: '%{y:.2f}p/kWh<extra>Gas</extra>', line: { color: '#d9480f', width: 3 } },
-    { x: [v.w_cf], y: [wAtCF / 10], name: 'Wind at typical CF', mode: 'markers', hovertemplate: '%{y:.2f}p/kWh<extra>Wind at typical CF</extra>', marker: { color: '#1f9d55', size: 11 } }
+    { x: xs, y: wind, name: 'Wind', mode: 'lines', hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Wind</extra>', line: { color: '#1f9d55', width: 3 } },
+    { x: xs, y: gas, name: 'Combined-cycle gas', mode: 'lines', hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Combined-cycle gas</extra>', line: { color: '#d9480f', width: 3 } },
+    { x: [v.w_cf], y: [wAtCF / 10], name: 'Wind at its typical share of full output', mode: 'markers', hovertemplate: '%{y:.2f} pence per kilowatt-hour<extra>Wind at its typical share of full output</extra>', marker: { color: '#1f9d55', size: 11 } }
   ];
   const shapesOriginal = [{ type: 'line', x0: v.w_cf, x1: v.w_cf, yref: 'paper', y0: 0, y1: 1, line: { dash: 'dot', color: '#1f9d55' } }];
   const layoutOriginal = {
     margin: { t: 30, r: 20, b: 120, l: 65 },
-    xaxis: { title: 'Utilisation / capacity factor (%)', fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot' },
-    yaxis: { title: 'Generation cost of electricity (p/kWh)', rangemode: 'tozero', fixedrange: true },
+    xaxis: { title: 'How fully the plant runs (%)', fixedrange: true, hoverformat: '.1f', ticksuffix: '%', showspikes: true, spikemode: 'across', spikethickness: 1, spikedash: 'dot' },
+    yaxis: { title: 'Cost of generating electricity (pence per kilowatt-hour)', rangemode: 'tozero', fixedrange: true },
     legend: { orientation: 'h', y: -0.3, yanchor: 'top', font: { size: 9 } },
     shapes: shapesOriginal, hovermode: 'x unified', dragmode: false
   };
@@ -1470,9 +1504,9 @@ function draw() {
 
   const f = n => (n / 10).toFixed(2) + 'p';
   el('summary').innerHTML =
-    `Gas running cost: fuel ${f(fuel)} + carbon ${f(carbon)} + variable O&amp;M ${f(v.g_vom)} = <b>${f(fuel + carbon + v.g_vom)}/kWh</b> before any capital.<br>` +
-    `At wind's typical ${v.w_cf}% capacity factor: wind <b>${f(wAtCF)}/kWh</b>, gas at the same utilisation ${f(gAtCF)}/kWh.<br>` +
-    (cross !== null ? `The lines cross at about <b>${cross.toFixed(1)}% utilisation</b>.` : `The lines don't cross in the plotted range.`);
+    `Gas running cost, before the cost of building the plant: fuel ${f(fuel)} + carbon ${f(carbon)} + upkeep that rises with output ${f(v.g_vom)} = <b>${f(fuel + carbon + v.g_vom)} per kilowatt-hour</b>.<br>` +
+    `If wind runs at its typical ${v.w_cf}% of full output: wind costs <b>${f(wAtCF)} per kilowatt-hour</b>, and gas running the same share of the time costs ${f(gAtCF)} per kilowatt-hour.<br>` +
+    (cross !== null ? `The two costs are equal at about <b>${cross.toFixed(1)}%</b> of full running time.` : `The two costs do not meet in the range shown.`);
 
   history.replaceState(null, '', '#' + hashStateParams().toString());
 }
@@ -1516,11 +1550,68 @@ function applyYearData(year) {
   }
 }
 
-el('selected_year').addEventListener('change', (e) => {
+function syncYearMirrors() {
+  var yearEl = el('selected_year');
+  var mirror = el('selected_year_distributions');
+  if (yearEl && mirror) mirror.value = yearEl.value;
+}
+
+function resizeVisibleCharts() {
+  if (!window.Plotly) return;
+  ['sys_cost_chart', 'sys_energy_chart', 'sys_tornado_chart', 'wind-hist-chart', 'demand-hist-chart', 'chart'].forEach(function(id) {
+    var node = el(id);
+    if (node && node.offsetParent !== null) {
+      try { Plotly.Plots.resize(node); } catch (e) {}
+    }
+  });
+}
+
+function showTab(name, updateHash) {
+  var allowed = { main: 1, distributions: 1, lcoe: 1 };
+  if (!allowed[name]) name = 'main';
+  var tabInput = el('tab');
+  if (tabInput) tabInput.value = name;
+  ['main', 'distributions', 'lcoe'].forEach(function(key) {
+    var panel = el('tab_' + key);
+    var btn = el('tab_btn_' + key);
+    if (panel) {
+      if (key === name) panel.removeAttribute('hidden');
+      else panel.setAttribute('hidden', 'hidden');
+    }
+    if (btn) btn.setAttribute('aria-selected', key === name ? 'true' : 'false');
+  });
+  if (updateHash) {
+    history.replaceState(null, '', '#' + hashStateParams().toString());
+  }
+  setTimeout(function() {
+    resizeVisibleCharts();
+    if (name === 'distributions') {
+      try { draw(); } catch (e) {}
+      resizeVisibleCharts();
+    }
+  }, 0);
+}
+
+['main', 'distributions', 'lcoe'].forEach(function(key) {
+  var btn = el('tab_btn_' + key);
+  if (btn) btn.addEventListener('click', function() { showTab(key, true); });
+});
+
+el('selected_year').addEventListener('change', function(e) {
   mcResults = null;
+  syncYearMirrors();
   applyYearData(e.target.value);
   draw();
 });
+
+if (el('selected_year_distributions')) {
+  el('selected_year_distributions').addEventListener('change', function(e) {
+    el('selected_year').value = e.target.value;
+    mcResults = null;
+    applyYearData(e.target.value);
+    draw();
+  });
+}
 
 el('run_mc_btn').addEventListener('click', () => {
   const btn = el('run_mc_btn');
@@ -1544,8 +1635,8 @@ el('run_mc_btn').addEventListener('click', () => {
 });
 
 for (let i = 0; i < 12; i++) {
-  el(`w_bin_${i}`).addEventListener('input', () => { el('selected_year').value = 'Custom'; });
-  el(`d_bin_${i}`).addEventListener('input', () => { el('selected_year').value = 'Custom'; });
+  el(`w_bin_${i}`).addEventListener('input', () => { el('selected_year').value = 'Custom'; syncYearMirrors(); });
+  el(`d_bin_${i}`).addEventListener('input', () => { el('selected_year').value = 'Custom'; syncYearMirrors(); });
 }
 
 async function fetchDataset() {
@@ -1607,11 +1698,126 @@ ids.forEach(id => {
 });
 
 el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
-el('reset').onclick = () => { location.hash = ''; load(); mcResults = null; applyYearData('2022'); draw(); };
+el('reset').onclick = () => { location.hash = ''; load(); mcResults = null; applyYearData('2022'); syncYearMirrors(); draw(); showTab('main', true); };
+
+const HELP = {
+  sys_avg_demand: 'Average electricity demand is the typical power the country uses across the year. It matters because higher demand means more gas, and a greater chance that supply falls short. Choosing a real year sets this to that year’s average. The usual range is about 26 to 31 gigawatts.',
+  g_demand: 'Demand growth raises electricity use, with a bigger rise in winter. Higher growth raises the busiest hours and the gas backup needed to keep the lights on. The usual value is zero, because the chosen year already sets demand.',
+  sys_wind_cap: 'Installed wind capacity is the size of the wind fleet used in the summary and marked on the cost chart. It has no minimum or maximum because the chart tries many wind sizes. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
+  wacc: 'The weighted average cost of capital is the blended interest rate that investors and lenders require. It sets how much every pound of capital cost adds to each year’s bill, through the capital recovery factor. A higher rate therefore hits capital-heavy wind harder than fuel-heavy gas. The usual value of 7 percent is an illustrative placeholder.',
+  voll: 'The value of lost load is the cost charged when demand cannot be met, for each megawatt-hour that goes unserved. It makes a shortage show up in the yearly cost. The usual £17,000 per megawatt-hour follows the London Economics 2013 study used when Great Britain set its reliability rules.',
+  w_capex: 'Wind capital cost is what it costs to build the wind farm, per kilowatt, before interest. It is spread over the working life and is usually the largest part of wind cost. The usual £1,400 per kilowatt is an illustrative placeholder.',
+  w_life: 'Wind operating lifetime is how many years the wind farm is expected to run. A longer life spreads the build cost more thinly, so each year costs less. The usual 25 years is an illustrative placeholder.',
+  w_fom: 'Wind fixed operations and maintenance is the yearly cost of looking after the wind farm, per kilowatt, even when the turbines are still. The usual £30 per kilowatt per year is an illustrative placeholder.',
+  w_vom: 'Wind variable operations and maintenance is the extra upkeep cost for each unit of electricity the turbines generate. The usual £5 per megawatt-hour is an illustrative placeholder.',
+  w_cf: 'Typical share of rated wind output is how much of a wind farm’s full output it produces on average. This page uses it only on the cost-of-one-plant chart. The yearly charts use the hour-by-hour wind record instead. The usual 30 percent is an illustrative planning figure.',
+  w_cf_uplift: 'Extra wind output raises every hour’s wind output by this percentage, but never above full output. It is a simple way to try better sites or newer turbines. The usual value is zero, so the chosen year is used as recorded.',
+  g_capex: 'Combined-cycle capital cost is what it costs to build this kind of gas plant, per kilowatt. It sets the yearly cost of the gas plants that run for many hours. The usual £800 per kilowatt is an illustrative placeholder.',
+  g_life: 'Combined-cycle operating lifetime is how many years the plant is expected to run. A longer life lowers the yearly cost of building it, and can change how much of the gas fleet is combined-cycle rather than open-cycle. The usual 25 years is an illustrative placeholder.',
+  g_fom: 'Combined-cycle fixed operations and maintenance is the yearly cost of keeping the plant ready, per kilowatt. It helps decide how the gas fleet is split. The usual £15 per kilowatt per year is an illustrative placeholder.',
+  g_vom: 'Combined-cycle variable operations and maintenance is the upkeep cost of each unit of electricity the plant generates, not counting fuel. It raises the cost of running the plant. The usual £3 per megawatt-hour is an illustrative placeholder.',
+  g_eff: 'Combined-cycle efficiency is the share of the gas’s energy that becomes electricity. A more efficient plant uses less gas, so fuel and carbon cost less. The usual 55 percent is an illustrative placeholder.',
+  g_price: 'Natural gas price is what both kinds of gas plant pay for fuel, in pence per therm. Fuel is often the largest part of the cost of running a gas plant. The usual 90 pence per therm is an illustrative placeholder.',
+  g_carbon: 'Carbon price is charged on the carbon dioxide released when gas is burned. A higher price makes gas more expensive compared with wind. The usual value is zero, so carbon adds nothing unless you enter a price.',
+  g_ef: 'Carbon released when gas is burned is how much carbon dioxide comes from each unit of gas, before allowing for how efficiently the plant turns that gas into electricity. It turns the carbon price into a cost of electricity. The usual 0.184 tonnes per megawatt-hour of gas is the figure this page has always used.',
+  g_start: 'Combined-cycle start cost is charged each time the hour-by-hour model starts a combined-cycle plant. A plant backing up wind is treated as already warm, so the warm-start cost is the one used. The usual £55 per megawatt is the middle figure from a 2012 United States study, 55 dollars per megawatt in 2011 prices, used here as pounds. The range 32 to 93 follows that study’s lower and upper quarter figures.',
+  g_cycle: 'The yearly pattern model cannot count each start, because it groups hours rather than following them in order. This extra cost adds a flat amount to each unit of combined-cycle electricity in that model. The usual £4 per megawatt-hour is a placeholder, because a 2016 government study found that start cost per unit depends on how the plant is run.',
+  o_capex: 'Open-cycle capital cost is what it costs to build this simpler gas plant, per kilowatt. It is cheaper to build than combined-cycle plant, and its yearly cost is used for the value of lost load implied by the backup fleet. The usual £500 per kilowatt is the middle construction cost in the government Electricity Generation Costs 2023. The range 300 to 800 is the published low and high cost.',
+  o_life: 'Open-cycle operating lifetime is how many years the plant is expected to run. It sets the yearly cost of keeping this backup ready. The usual 25 years follows Electricity Generation Costs 2023. The 20 to 30 year range is a placeholder, because that source does not publish a lifetime range.',
+  o_fom: 'Open-cycle fixed operations and maintenance is the yearly cost of keeping the plant ready, per kilowatt. Together with the build cost, it sets the value of lost load implied by the backup fleet. The usual £7.30 per kilowatt per year is £7,300 per megawatt per year from Electricity Generation Costs 2023. The range is a placeholder.',
+  o_vom: 'Open-cycle variable operations and maintenance is the upkeep cost of each unit of electricity the plant generates, not counting fuel. It raises the cost of running the plant and can change how the gas fleet is split. The usual £1 per megawatt-hour follows Electricity Generation Costs 2023. The range is a placeholder.',
+  o_eff: 'Open-cycle efficiency is the share of the gas’s energy that becomes electricity. It is lower than for combined-cycle plant, so open-cycle electricity costs more to run. The usual 34 percent follows Electricity Generation Costs 2023. The range is a placeholder.',
+  x_min: 'This is the lowest share of full running time shown on the cost-of-one-plant chart. It only changes what the chart shows. The usual value is 5 percent.',
+  x_max: 'This is the highest share of full running time shown on the cost-of-one-plant chart. It only changes what the chart shows. The usual value is 95 percent.',
+  y_max: 'This sets the top of the cost-of-one-plant chart. Zero lets the chart choose the scale. The usual value is zero.',
+  lcoe: 'The levelised cost of electricity is the average cost of generating one unit of electricity over the plant’s life, including building it, looking after it, fuel and carbon. It lets wind and gas be compared when each runs for a stated share of the time. It is a cost of generation, not a household bill.',
+  lole: 'The reliability standard is the most hours in a year when demand may be higher than the power that can be supplied. Gas backup is sized so that this happens for no more than those hours. The usual 3 hours a year is Great Britain’s standard from the 2013 electricity market reform and the 2014 capacity market rules.',
+  ccgt: 'A combined-cycle gas turbine uses a gas turbine and then a steam turbine, so it wastes less gas and is cheaper to run for many hours. On this page it supplies the gas plants that run for longer, and the hour-by-hour model charges a cost each time it starts.',
+  ocgt: 'An open-cycle gas turbine is a simpler gas turbine. It can start quickly and costs less to build, but it uses more gas for each unit of electricity. On this page it supplies the plants that run for only a few hours, and its yearly cost is used for the implied value of lost load.',
+  pct: 'The 10th to 90th percentile range is the band that holds the middle results of the random simulation, leaving out the lowest tenth and the highest tenth. It shows the usual spread of yearly cost.',
+  p99: 'The 99th percentile is a yearly cost that only one simulated year in a hundred exceeds. The summary also always shows the single worst simulated year.'
+};
+
+function infoTerm(key, text) {
+  return '<button type="button" class="hint-term" data-help="' + key + '">' + text + '</button>';
+}
+
+function decorateParamRows() {
+  var rows = document.querySelectorAll('.param-table tbody tr');
+  for (var i = 0; i < rows.length; i++) {
+    var cell = rows[i].cells ? rows[i].cells[0] : rows[i].querySelector('td');
+    var input = rows[i].querySelector('input');
+    if (!cell || !input || !HELP[input.id]) continue;
+    if (cell.querySelector('.hint-term')) continue;
+    var name = cell.textContent.replace(/^\s+|\s+$/g, '');
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hint-term';
+    btn.setAttribute('data-help', input.id);
+    btn.textContent = name;
+    cell.textContent = '';
+    cell.appendChild(btn);
+  }
+}
+
+var openInfoButton = null;
+function closeInfoBubble() {
+  var bubble = document.getElementById('info_bubble');
+  if (bubble) bubble.className = 'info-bubble';
+  openInfoButton = null;
+}
+function placeInfoBubble(btn) {
+  var bubble = document.getElementById('info_bubble');
+  var rect = btn.getBoundingClientRect();
+  var width = Math.min(280, window.innerWidth - 16);
+  bubble.style.width = width + 'px';
+  var left = rect.left;
+  if (left + width > window.innerWidth - 8) left = window.innerWidth - 8 - width;
+  if (left < 8) left = 8;
+  var top = rect.bottom + 6;
+  bubble.style.left = left + 'px';
+  bubble.style.top = top + 'px';
+  var box = bubble.getBoundingClientRect();
+  if (box.bottom > window.innerHeight - 8) {
+    top = rect.top - box.height - 6;
+    if (top < 8) top = 8;
+    bubble.style.top = top + 'px';
+  }
+}
+function showInfoBubble(btn) {
+  var key = btn.getAttribute('data-help');
+  var bubble = document.getElementById('info_bubble');
+  if (!bubble || !HELP[key]) return;
+  if (openInfoButton === btn) {
+    closeInfoBubble();
+    return;
+  }
+  bubble.textContent = HELP[key];
+  bubble.className = 'info-bubble open';
+  openInfoButton = btn;
+  placeInfoBubble(btn);
+}
+document.addEventListener('click', function (event) {
+  var node = event.target;
+  while (node && node !== document) {
+    if (node.className && (' ' + node.className + ' ').indexOf(' hint-term ') >= 0) {
+      showInfoBubble(node);
+      return;
+    }
+    if (node.id === 'info_bubble') return;
+    node = node.parentNode;
+  }
+  closeInfoBubble();
+});
+window.addEventListener('resize', closeInfoBubble);
+window.addEventListener('scroll', closeInfoBubble, true);
+decorateParamRows();
 
 fetchDataset().then(() => {
   draw();
+  showTab(el('tab') ? el('tab').value : 'main', false);
 });
+window.addEventListener('resize', resizeVisibleCharts);
 </script>
 </body>
 </html>
