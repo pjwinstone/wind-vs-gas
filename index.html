@@ -120,7 +120,13 @@
   .param-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
   .param-table th, .param-table td { padding: 6px; border-bottom: 1px solid #eee; text-align: left; vertical-align: middle; }
   .param-table th { background: #f1f3f5; }
+  .param-table th.param-ref, .param-table td.param-ref { width: 3.2rem; white-space: nowrap; font-weight: 700; color: #2b6cb0; }
   .param-table input { max-width: 110px; }
+  .wind-cap-control { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+  .wind-cap-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: .9rem; }
+  .wind-cap-inputs { display: flex; align-items: center; gap: 10px; }
+  .wind-cap-inputs input[type="range"] { flex: 1; min-width: 0; min-height: 28px; }
+  .wind-cap-inputs input[type="number"] { width: 5.5rem; max-width: 30%; }
   .hist-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; background: #fff; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-top: 8px; }
   .hist-table th, .hist-table td { padding: 4px 6px; border: 1px solid #eee; }
   .hist-table th { background: #f1f3f5; font-weight: 600; text-align: center; }
@@ -172,6 +178,17 @@
 <div id="tab_main" class="tab-panel" role="tabpanel">
   <div id="sys_cost_chart" class="chart-box"></div>
   <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="pct">10th to 90th percentile range</button>; <button type="button" class="hint-term" data-help="p99">99th percentile</button>.</div>
+  <div class="wind-cap-control" id="wind_cap_control">
+    <div class="wind-cap-label">
+      <button type="button" class="hint-term" data-help="sys_wind_cap">Wind capacity for Figures 2 to 4 and the summary</button>
+      <span class="note" style="margin:0;">(gigawatts)</span>
+    </div>
+    <div class="wind-cap-inputs">
+      <input id="sys_wind_cap_slider" type="range" min="0" max="100" step="5" value="30" aria-label="Wind capacity slider">
+      <input id="sys_wind_cap" type="number" min="0" step="5" value="30" aria-label="Wind capacity in gigawatts">
+    </div>
+    <p class="note" style="margin:8px 0 0;">Snaps to the wind steps already computed for the charts (usually every 5 gigawatts). Moving this control updates Figures 1 to 4 and the summary at once; it does not re-run the simulation.</p>
+  </div>
   <div id="sys_energy_chart" class="chart-box"></div>
   <div class="chart-key">Chart key: <button type="button" class="hint-term" data-help="ccgt">combined-cycle gas turbine</button> backup; <button type="button" class="hint-term" data-help="ocgt">open-cycle gas turbine</button> backup.</div>
   <div id="sys_tornado_chart" class="chart-box" style="display: none;"></div>
@@ -224,38 +241,37 @@
   </fieldset>
 
   <h2>Assumptions</h2>
-  <p class="note">Each assumption appears once. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Wind capacity for Figures 2 to 4 and the summary is the red marker on Figure 1, so it has no range.</p>
+  <p class="note">Each assumption appears once, with a fixed reference number (P1, P2, …) in table order. The same P number prefixes the name on Figures 3 and 4, in the summary, and in the help text. Tap a dotted name to see what it means. The minimum and maximum mark a wide range: the random simulation usually picks values near the middle of that range. Wind capacity for Figures 2 to 4 sits above Figure 2 as a view control, not in this table.</p>
   <div class="param-scroll">
     <table class="param-table">
       <thead>
-        <tr><th>Assumption</th><th>Usual value</th><th>Minimum</th><th>Maximum</th><th>Units</th></tr>
+        <tr><th class="param-ref">Ref</th><th>Assumption</th><th>Usual value</th><th>Minimum</th><th>Maximum</th><th>Units</th></tr>
       </thead>
       <tbody>
-        <tr><td>Average electricity demand</td><td data-label="Value"><input id="sys_avg_demand" type="number" step="0.1"></td><td data-label="Min"><input id="sys_avg_demand_min" type="number" step="0.1"></td><td data-label="Max"><input id="sys_avg_demand_max" type="number" step="0.1"></td><td data-label="Units">gigawatts</td></tr>
-        <tr><td>Demand growth (weighted towards winter)</td><td data-label="Value"><input id="g_demand" type="number" step="1"></td><td data-label="Min"><input id="g_demand_min" type="number" step="1"></td><td data-label="Max"><input id="g_demand_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
-        <tr><td>Wind capacity for Figures 2 to 4 and the summary (gigawatts)</td><td data-label="Value"><input id="sys_wind_cap" type="number" step="1"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">gigawatts</td></tr>
-        <tr><td>Weighted average cost of capital</td><td data-label="Value"><input id="wacc" type="number" step="0.1"></td><td data-label="Min"><input id="wacc_min" type="number" step="0.1"></td><td data-label="Max"><input id="wacc_max" type="number" step="0.1"></td><td data-label="Units">percent</td></tr>
-        <tr><td>Value of lost load</td><td data-label="Value"><input id="voll" type="number" step="1000"></td><td data-label="Min"><input id="voll_min" type="number" step="1000"></td><td data-label="Max"><input id="voll_max" type="number" step="1000"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
-        <tr><td>Wind capital cost</td><td data-label="Value"><input id="w_capex" type="number" step="10"></td><td data-label="Min"><input id="w_capex_min" type="number" step="10"></td><td data-label="Max"><input id="w_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
-        <tr><td>Wind operating lifetime</td><td data-label="Value"><input id="w_life" type="number" step="1"></td><td data-label="Min"><input id="w_life_min" type="number" step="1"></td><td data-label="Max"><input id="w_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
-        <tr><td>Wind fixed operations and maintenance</td><td data-label="Value"><input id="w_fom" type="number" step="1"></td><td data-label="Min"><input id="w_fom_min" type="number" step="1"></td><td data-label="Max"><input id="w_fom_max" type="number" step="1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
-        <tr><td>Wind variable operations and maintenance</td><td data-label="Value"><input id="w_vom" type="number" step="0.5"></td><td data-label="Min"><input id="w_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="w_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
-        <tr><td>Extra wind output compared with the recorded year</td><td data-label="Value"><input id="w_cf_uplift" type="number" step="1"></td><td data-label="Min"><input id="w_cf_uplift_min" type="number" step="1"></td><td data-label="Max"><input id="w_cf_uplift_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
-        <tr><td>Combined-cycle gas turbine capital cost</td><td data-label="Value"><input id="g_capex" type="number" step="10"></td><td data-label="Min"><input id="g_capex_min" type="number" step="10"></td><td data-label="Max"><input id="g_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
-        <tr><td>Combined-cycle gas turbine operating lifetime</td><td data-label="Value"><input id="g_life" type="number" step="1"></td><td data-label="Min"><input id="g_life_min" type="number" step="1"></td><td data-label="Max"><input id="g_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
-        <tr><td>Combined-cycle gas turbine fixed operations and maintenance</td><td data-label="Value"><input id="g_fom" type="number" step="1"></td><td data-label="Min"><input id="g_fom_min" type="number" step="1"></td><td data-label="Max"><input id="g_fom_max" type="number" step="1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
-        <tr><td>Combined-cycle gas turbine variable operations and maintenance</td><td data-label="Value"><input id="g_vom" type="number" step="0.5"></td><td data-label="Min"><input id="g_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="g_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
-        <tr><td>Combined-cycle gas turbine efficiency</td><td data-label="Value"><input id="g_eff" type="number" step="1"></td><td data-label="Min"><input id="g_eff_min" type="number" step="1"></td><td data-label="Max"><input id="g_eff_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
-        <tr><td>Natural gas price</td><td data-label="Value"><input id="g_price" type="number" step="1"></td><td data-label="Min"><input id="g_price_min" type="number" step="1"></td><td data-label="Max"><input id="g_price_max" type="number" step="1"></td><td data-label="Units">pence per therm</td></tr>
-        <tr><td>Carbon price</td><td data-label="Value"><input id="g_carbon" type="number" step="1"></td><td data-label="Min"><input id="g_carbon_min" type="number" step="1"></td><td data-label="Max"><input id="g_carbon_max" type="number" step="1"></td><td data-label="Units">pounds per tonne of carbon dioxide</td></tr>
-        <tr><td>Carbon dioxide released per megawatt-hour of gas burned</td><td data-label="Value"><input id="g_ef" type="number" step="0.001"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">tonnes of carbon dioxide per megawatt-hour of gas</td></tr>
-        <tr><td>Combined-cycle gas turbine start cost</td><td data-label="Value"><input id="g_start" type="number" step="1"></td><td data-label="Min"><input id="g_start_min" type="number" step="1"></td><td data-label="Max"><input id="g_start_max" type="number" step="1"></td><td data-label="Units">pounds per megawatt per start</td></tr>
-        <tr><td>Combined-cycle start cost spread over each megawatt-hour (used in the Figure 1 simple curve, where the hour-by-hour order is not known)</td><td data-label="Value"><input id="g_cycle" type="number" step="0.5"></td><td data-label="Min"><input id="g_cycle_min" type="number" step="0.5"></td><td data-label="Max"><input id="g_cycle_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
-        <tr><td>Open-cycle gas turbine capital cost</td><td data-label="Value"><input id="o_capex" type="number" step="10"></td><td data-label="Min"><input id="o_capex_min" type="number" step="10"></td><td data-label="Max"><input id="o_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
-        <tr><td>Open-cycle gas turbine operating lifetime</td><td data-label="Value"><input id="o_life" type="number" step="1"></td><td data-label="Min"><input id="o_life_min" type="number" step="1"></td><td data-label="Max"><input id="o_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
-        <tr><td>Open-cycle gas turbine fixed operations and maintenance</td><td data-label="Value"><input id="o_fom" type="number" step="0.1"></td><td data-label="Min"><input id="o_fom_min" type="number" step="0.1"></td><td data-label="Max"><input id="o_fom_max" type="number" step="0.1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
-        <tr><td>Open-cycle gas turbine variable operations and maintenance</td><td data-label="Value"><input id="o_vom" type="number" step="0.5"></td><td data-label="Min"><input id="o_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="o_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
-        <tr><td>Open-cycle gas turbine efficiency</td><td data-label="Value"><input id="o_eff" type="number" step="1"></td><td data-label="Min"><input id="o_eff_min" type="number" step="1"></td><td data-label="Max"><input id="o_eff_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P1</td><td>Average electricity demand</td><td data-label="Value"><input id="sys_avg_demand" type="number" step="0.1"></td><td data-label="Min"><input id="sys_avg_demand_min" type="number" step="0.1"></td><td data-label="Max"><input id="sys_avg_demand_max" type="number" step="0.1"></td><td data-label="Units">gigawatts</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P2</td><td>Demand growth (weighted towards winter)</td><td data-label="Value"><input id="g_demand" type="number" step="1"></td><td data-label="Min"><input id="g_demand_min" type="number" step="1"></td><td data-label="Max"><input id="g_demand_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P3</td><td>Weighted average cost of capital</td><td data-label="Value"><input id="wacc" type="number" step="0.1"></td><td data-label="Min"><input id="wacc_min" type="number" step="0.1"></td><td data-label="Max"><input id="wacc_max" type="number" step="0.1"></td><td data-label="Units">percent</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P4</td><td>Value of lost load</td><td data-label="Value"><input id="voll" type="number" step="1000"></td><td data-label="Min"><input id="voll_min" type="number" step="1000"></td><td data-label="Max"><input id="voll_max" type="number" step="1000"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P5</td><td>Wind capital cost</td><td data-label="Value"><input id="w_capex" type="number" step="10"></td><td data-label="Min"><input id="w_capex_min" type="number" step="10"></td><td data-label="Max"><input id="w_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P6</td><td>Wind operating lifetime</td><td data-label="Value"><input id="w_life" type="number" step="1"></td><td data-label="Min"><input id="w_life_min" type="number" step="1"></td><td data-label="Max"><input id="w_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P7</td><td>Wind fixed operations and maintenance</td><td data-label="Value"><input id="w_fom" type="number" step="1"></td><td data-label="Min"><input id="w_fom_min" type="number" step="1"></td><td data-label="Max"><input id="w_fom_max" type="number" step="1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P8</td><td>Wind variable operations and maintenance</td><td data-label="Value"><input id="w_vom" type="number" step="0.5"></td><td data-label="Min"><input id="w_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="w_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P9</td><td>Extra wind output compared with the recorded year</td><td data-label="Value"><input id="w_cf_uplift" type="number" step="1"></td><td data-label="Min"><input id="w_cf_uplift_min" type="number" step="1"></td><td data-label="Max"><input id="w_cf_uplift_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P10</td><td>Combined-cycle gas turbine capital cost</td><td data-label="Value"><input id="g_capex" type="number" step="10"></td><td data-label="Min"><input id="g_capex_min" type="number" step="10"></td><td data-label="Max"><input id="g_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P11</td><td>Combined-cycle gas turbine operating lifetime</td><td data-label="Value"><input id="g_life" type="number" step="1"></td><td data-label="Min"><input id="g_life_min" type="number" step="1"></td><td data-label="Max"><input id="g_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P12</td><td>Combined-cycle gas turbine fixed operations and maintenance</td><td data-label="Value"><input id="g_fom" type="number" step="1"></td><td data-label="Min"><input id="g_fom_min" type="number" step="1"></td><td data-label="Max"><input id="g_fom_max" type="number" step="1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P13</td><td>Combined-cycle gas turbine variable operations and maintenance</td><td data-label="Value"><input id="g_vom" type="number" step="0.5"></td><td data-label="Min"><input id="g_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="g_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P14</td><td>Combined-cycle gas turbine efficiency</td><td data-label="Value"><input id="g_eff" type="number" step="1"></td><td data-label="Min"><input id="g_eff_min" type="number" step="1"></td><td data-label="Max"><input id="g_eff_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P15</td><td>Natural gas price</td><td data-label="Value"><input id="g_price" type="number" step="1"></td><td data-label="Min"><input id="g_price_min" type="number" step="1"></td><td data-label="Max"><input id="g_price_max" type="number" step="1"></td><td data-label="Units">pence per therm</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P16</td><td>Carbon price</td><td data-label="Value"><input id="g_carbon" type="number" step="1"></td><td data-label="Min"><input id="g_carbon_min" type="number" step="1"></td><td data-label="Max"><input id="g_carbon_max" type="number" step="1"></td><td data-label="Units">pounds per tonne of carbon dioxide</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P17</td><td>Carbon dioxide released per megawatt-hour of gas burned</td><td data-label="Value"><input id="g_ef" type="number" step="0.001"></td><td data-label="Min">—</td><td data-label="Max">—</td><td data-label="Units">tonnes of carbon dioxide per megawatt-hour of gas</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P18</td><td>Combined-cycle gas turbine start cost</td><td data-label="Value"><input id="g_start" type="number" step="1"></td><td data-label="Min"><input id="g_start_min" type="number" step="1"></td><td data-label="Max"><input id="g_start_max" type="number" step="1"></td><td data-label="Units">pounds per megawatt per start</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P19</td><td>Combined-cycle start cost spread over each megawatt-hour (used in the Figure 1 simple curve, where the hour-by-hour order is not known)</td><td data-label="Value"><input id="g_cycle" type="number" step="0.5"></td><td data-label="Min"><input id="g_cycle_min" type="number" step="0.5"></td><td data-label="Max"><input id="g_cycle_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P20</td><td>Open-cycle gas turbine capital cost</td><td data-label="Value"><input id="o_capex" type="number" step="10"></td><td data-label="Min"><input id="o_capex_min" type="number" step="10"></td><td data-label="Max"><input id="o_capex_max" type="number" step="10"></td><td data-label="Units">pounds per kilowatt</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P21</td><td>Open-cycle gas turbine operating lifetime</td><td data-label="Value"><input id="o_life" type="number" step="1"></td><td data-label="Min"><input id="o_life_min" type="number" step="1"></td><td data-label="Max"><input id="o_life_max" type="number" step="1"></td><td data-label="Units">years</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P22</td><td>Open-cycle gas turbine fixed operations and maintenance</td><td data-label="Value"><input id="o_fom" type="number" step="0.1"></td><td data-label="Min"><input id="o_fom_min" type="number" step="0.1"></td><td data-label="Max"><input id="o_fom_max" type="number" step="0.1"></td><td data-label="Units">pounds per kilowatt per year</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P23</td><td>Open-cycle gas turbine variable operations and maintenance</td><td data-label="Value"><input id="o_vom" type="number" step="0.5"></td><td data-label="Min"><input id="o_vom_min" type="number" step="0.5"></td><td data-label="Max"><input id="o_vom_max" type="number" step="0.5"></td><td data-label="Units">pounds per megawatt-hour</td></tr>
+        <tr><td class="param-ref" data-label="Ref">P24</td><td>Open-cycle gas turbine efficiency</td><td data-label="Value"><input id="o_eff" type="number" step="1"></td><td data-label="Min"><input id="o_eff_min" type="number" step="1"></td><td data-label="Max"><input id="o_eff_max" type="number" step="1"></td><td data-label="Units">percent</td></tr>
       </tbody>
     </table>
   </div>
@@ -355,7 +371,7 @@
 
 
 <script>
-const APP_VERSION = "1.9";
+const APP_VERSION = "1.9.1";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -473,6 +489,33 @@ function legendBelow() {
   };
 }
 
+// Fixed P-number order = Assumptions table row order (top to bottom). One list drives every label.
+const PARAM_KEYS = [
+  'sys_avg_demand', 'g_demand', 'wacc', 'voll',
+  'w_capex', 'w_life', 'w_fom', 'w_vom', 'w_cf_uplift',
+  'g_capex', 'g_life', 'g_fom', 'g_vom', 'g_eff',
+  'g_price', 'g_carbon', 'g_ef', 'g_start', 'g_cycle',
+  'o_capex', 'o_life', 'o_fom', 'o_vom', 'o_eff'
+];
+
+function paramPNumber(key) {
+  const i = PARAM_KEYS.indexOf(key);
+  return i >= 0 ? ('P' + (i + 1)) : '';
+}
+
+function withParamPrefix(key, label) {
+  const p = paramPNumber(key);
+  if (!p) return label || '';
+  const text = label || '';
+  if (text.indexOf(p + ' ') === 0 || text === p) return text;
+  return p + ' ' + text;
+}
+
+function paramSortIndex(key) {
+  const i = PARAM_KEYS.indexOf(key);
+  return i >= 0 ? i : 9999;
+}
+
 var TORNADO_SHORT_LABELS = {
   wacc: 'Cost of capital',
   voll: 'Lost load value',
@@ -527,7 +570,7 @@ var TORNADO_NARROW_LABELS = {
 
 function wrapTornadoLabel(label) {
   if (!label) return label;
-  var max = chartWidth() < 420 ? 14 : (chartWidth() < 768 ? 22 : 40);
+  var max = chartWidth() < 420 ? 16 : (chartWidth() < 768 ? 24 : 40);
   if (label.length <= max) return label;
   var parts = [];
   var rest = label;
@@ -543,13 +586,17 @@ function wrapTornadoLabel(label) {
 
 function tornadoDisplayLabel(row) {
   if (!row) return '';
+  var base;
   if (chartWidth() < 420 && row.key && TORNADO_NARROW_LABELS[row.key]) {
-    return TORNADO_NARROW_LABELS[row.key];
+    base = TORNADO_NARROW_LABELS[row.key];
+  } else if (chartWidth() < 600 && row.key && TORNADO_SHORT_LABELS[row.key]) {
+    base = TORNADO_SHORT_LABELS[row.key];
+  } else {
+    base = row.label || '';
+    // Strip a leading P# if the stored label already includes it, then wrap the name part.
+    base = base.replace(/^P\d+\s+/, '');
   }
-  if (chartWidth() < 600 && row.key && TORNADO_SHORT_LABELS[row.key]) {
-    return TORNADO_SHORT_LABELS[row.key];
-  }
-  return wrapTornadoLabel(row.label);
+  return wrapTornadoLabel(withParamPrefix(row.key, base));
 }
 
 // Global variables for historical data and Monte Carlo results
@@ -596,7 +643,8 @@ function defaultsFingerprint() {
 
 function inputsMatchSnapshot(current, snapshot) {
   if (!current || !snapshot) return false;
-  var skip = { tab: 1 };
+  // sys_wind_cap is a view control: changing it must not mark results as mismatched.
+  var skip = { tab: 1, sys_wind_cap: 1 };
   for (var key in snapshot) {
     if (!Object.prototype.hasOwnProperty.call(snapshot, key) || skip[key]) continue;
     var a = current[key];
@@ -618,10 +666,13 @@ async function tryApplyPrecomputedDefaults() {
     if (!data || data.app_version !== APP_VERSION) return false;
     if (data.defaults_fingerprint !== defaultsFingerprint()) return false;
     if (!data.mcResults || !data.tornado || !data.swingCurves) return false;
+    if (!data.mcResults.energy_by_wind || !data.mcResults.summaries_by_wind || !data.swingCurves.baseCosts) return false;
     if (!inputsMatchSnapshot(vals(), data.effective_inputs)) return false;
     mcResults = data.mcResults;
-    __tornadoCache = data.tornado;
     __swingCache = data.swingCurves;
+    const snapped = snapWindCapacity(vals().sys_wind_cap, vals());
+    syncWindCapControls(snapped, vals());
+    __tornadoCache = tornadoFromSwingAt(snapped) || data.tornado;
     resultsBasis = Object.assign({}, data.effective_inputs);
     return true;
   } catch (e) {
@@ -1257,7 +1308,7 @@ function tornadoSwingForParam(hourly, shape, base, v, W, p) {
   const cMax = systemCostFromDispatch(dMax, W, dMax.gasCap, aMax, v.g_ef);
   const signed = cMax - cMin;
   return {
-    label: p.label,
+    label: withParamPrefix(p.key, p.label),
     key: p.key,
     low: Math.min(cMin, cMax),
     high: Math.max(cMin, cMax),
@@ -1282,10 +1333,6 @@ function swingWindPoints(v) {
   const x_points = [];
   for (let W = 0; W <= max_w; W += step) x_points.push(W);
   if (x_points[x_points.length - 1] !== max_w) x_points.push(max_w);
-  if (x_points.indexOf(v.sys_wind_cap) < 0) {
-    x_points.push(v.sys_wind_cap);
-    x_points.sort(function(a, b) { return a - b; });
-  }
   return x_points;
 }
 
@@ -1302,6 +1349,48 @@ function nearestSwingIndex(x_points, windCap) {
   return best;
 }
 
+function windViewSteps(v) {
+  if (mcResults && mcResults.x_points && mcResults.x_points.length) return mcResults.x_points.slice();
+  if (__swingCache && __swingCache.x_points && __swingCache.x_points.length) return __swingCache.x_points.slice();
+  return swingWindPoints(v || vals());
+}
+
+function snapWindCapacity(raw, v) {
+  const pts = windViewSteps(v || vals());
+  let best = pts[0];
+  let bestDist = Infinity;
+  const target = Number(raw);
+  for (let i = 0; i < pts.length; i++) {
+    const d = Math.abs(pts[i] - target);
+    if (d < bestDist) {
+      bestDist = d;
+      best = pts[i];
+    }
+  }
+  return best;
+}
+
+function syncWindCapControls(W, v) {
+  const steps = windViewSteps(v || vals());
+  const maxW = steps.length ? steps[steps.length - 1] : Math.max(1, (v || vals()).sys_max_wind);
+  const minW = steps.length ? steps[0] : 0;
+  const step = steps.length >= 2 ? (steps[1] - steps[0]) : 5;
+  const num = el('sys_wind_cap');
+  const slider = el('sys_wind_cap_slider');
+  if (num) {
+    num.min = minW;
+    num.max = maxW;
+    num.step = step;
+    num.value = W;
+  }
+  if (slider) {
+    slider.min = minW;
+    slider.max = maxW;
+    slider.step = step;
+    slider.value = W;
+  }
+}
+
 async function computeSwingCurves(v, myGen) {
   if (myGen == null) myGen = simGeneration;
   const hourly = getSelectedYearHourly(v);
@@ -1310,22 +1399,65 @@ async function computeSwingCurves(v, myGen) {
   const base = centralAssumptions(v);
   const x_points = swingWindPoints(v);
   const series = RANGE_PARAMS.map(function(p) {
-    return { key: p.key, label: p.label, effects: [] };
+    return {
+      key: p.key,
+      label: withParamPrefix(p.key, p.label),
+      effects: [],
+      cMin: [],
+      cMax: [],
+      vMin: v[p.key + '_min'],
+      vMax: v[p.key + '_max']
+    };
   });
+  const baseCosts = [];
 
   for (let wi = 0; wi < x_points.length; wi++) {
     if (myGen !== simGeneration) return null;
     const W = x_points[wi];
+    const baseDisp = dispatchHourlyForScenario(hourly.cf, hourly.dem, W, v, base, shape);
+    baseCosts.push(systemCostFromDispatch(baseDisp, W, baseDisp.gasCap, base, v.g_ef));
     for (let pi = 0; pi < RANGE_PARAMS.length; pi++) {
       const row = tornadoSwingForParam(hourly, shape, base, v, W, RANGE_PARAMS[pi]);
       series[pi].effects.push(row.signed);
+      series[pi].cMin.push(row.cMin);
+      series[pi].cMax.push(row.cMax);
     }
     var pct = Math.min(99, Math.round(100 * (wi + 1) / x_points.length));
     setSimStatus('Running simulation… sensitivity curves ' + pct + '%');
     await yieldToUI();
   }
   if (myGen !== simGeneration) return null;
-  return { x_points: x_points, series: series, year: hourly.year };
+  return { x_points: x_points, series: series, baseCosts: baseCosts, year: hourly.year };
+}
+
+function tornadoFromSwingAt(windCap) {
+  if (!__swingCache || !__swingCache.x_points || !__swingCache.series) return null;
+  const idx = nearestSwingIndex(__swingCache.x_points, windCap);
+  const baseCost = (__swingCache.baseCosts && __swingCache.baseCosts[idx] != null)
+    ? __swingCache.baseCosts[idx]
+    : null;
+  if (baseCost == null) return null;
+  const rows = __swingCache.series.map(function(s) {
+    const cMin = s.cMin ? s.cMin[idx] : null;
+    const cMax = s.cMax ? s.cMax[idx] : null;
+    if (cMin == null || cMax == null) return null;
+    const signed = (typeof s.effects[idx] === 'number') ? s.effects[idx] : (cMax - cMin);
+    return {
+      key: s.key,
+      label: withParamPrefix(s.key, (s.label || '').replace(/^P\d+\s+/, '') || s.key),
+      cMin: cMin,
+      cMax: cMax,
+      vMin: s.vMin,
+      vMax: s.vMax,
+      low: Math.min(cMin, cMax),
+      high: Math.max(cMin, cMax),
+      signed: signed,
+      swing: Math.abs(signed)
+    };
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  rows.sort(function(a, b) { return b.swing - a.swing; });
+  return { baseCost: baseCost, rows: rows, year: __swingCache.year };
 }
 
 function drawSwingChart(v) {
@@ -1346,17 +1478,23 @@ function drawSwingChart(v) {
   for (let t = 0; t < Math.min(6, ranked.length); t++) {
     topKeys[__swingCache.series[ranked[t].i].key] = 1;
   }
-  const traces = __swingCache.series.map(function(s) {
+  // Legend / trace order follows fixed P numbers; visibility still follows top-six by size.
+  const ordered = __swingCache.series.slice().sort(function(a, b) {
+    return paramSortIndex(a.key) - paramSortIndex(b.key);
+  });
+  const traces = ordered.map(function(s) {
+    const name = withParamPrefix(s.key, (s.label || '').replace(/^P\d+\s+/, '') || s.key);
     return {
       x: x_points,
       y: s.effects,
-      name: s.label,
+      name: name,
       type: 'scatter',
       mode: 'lines',
       visible: topKeys[s.key] ? true : 'legendonly',
       hovertemplate: '%{y:.3f} pence per kilowatt-hour at %{x} gigawatts<extra>%{fullData.name}</extra>'
     };
   });
+  const narrow = chartWidth() < 420;
   Plotly.react('sys_swing_chart', traces, {
     autosize: true,
     title: {
@@ -1366,8 +1504,8 @@ function drawSwingChart(v) {
     margin: {
       t: isNarrowChart() ? 72 : 48,
       r: 16,
-      b: chartWidth() < 420 ? 260 : (isNarrowChart() ? 230 : 170),
-      l: chartWidth() < 420 ? 58 : 72
+      b: narrow ? 320 : (isNarrowChart() ? 280 : 200),
+      l: narrow ? 58 : 72
     },
     xaxis: {
       title: wrapChartTitle('Installed wind capacity (gigawatts)'),
@@ -1385,7 +1523,10 @@ function drawSwingChart(v) {
       zerolinewidth: 1.5
     },
     legend: Object.assign({}, legendBelow(), {
-      y: chartWidth() < 420 ? -0.72 : (isNarrowChart() ? -0.6 : -0.36)
+      y: narrow ? -0.78 : (isNarrowChart() ? -0.68 : -0.42),
+      entrywidth: 0.5,
+      entrywidthmode: 'fraction',
+      traceorder: 'normal'
     }),
     shapes: [{
       type: 'line',
@@ -1405,14 +1546,23 @@ function runTornado(v) {
   const chartEl = el('sys_tornado_chart');
   let baseCost, rows, year;
 
-  if (__tornadoCache && __tornadoCache.rows) {
+  // Prefer Figure 4 stored min/max costs at the selected wind step (instant wind scrubbing).
+  const fromSwing = tornadoFromSwingAt(v.sys_wind_cap);
+  if (fromSwing) {
+    baseCost = fromSwing.baseCost;
+    rows = fromSwing.rows;
+    year = fromSwing.year;
+    __tornadoCache = fromSwing;
+  } else if (__tornadoCache && __tornadoCache.rows) {
     baseCost = __tornadoCache.baseCost;
     rows = __tornadoCache.rows.map(function(r) {
       const out = Object.assign({}, r);
+      out.label = withParamPrefix(out.key, (out.label || '').replace(/^P\d+\s+/, ''));
       if (typeof out.signed !== 'number') out.signed = out.cMax - out.cMin;
       if (typeof out.swing !== 'number') out.swing = Math.abs(out.signed);
       return out;
     });
+    rows.sort((a, b) => b.swing - a.swing);
     year = __tornadoCache.year;
   } else {
     const hourly = getSelectedYearHourly(v);
@@ -1604,10 +1754,7 @@ async function runStochasticSimulation(myGen) {
   if (myGen !== simGeneration) return false;
   const shape = buildHourlyDemandShape(8736);
 
-  const x_points = [];
-  const mc_step = 5;
-  for (let W = 0; W <= v.sys_max_wind; W += mc_step) x_points.push(W);
-  if (x_points[x_points.length - 1] !== v.sys_max_wind) x_points.push(v.sys_max_wind);
+  const x_points = swingWindPoints(v);
 
   const central = centralAssumptions(v);
   const weather_cache = [];
@@ -1615,10 +1762,8 @@ async function runStochasticSimulation(myGen) {
     if (myGen !== simGeneration) return false;
     const yearObj = syntheticYears[yi];
     const byW = {};
-    const allW = x_points.slice();
-    if (allW.indexOf(v.sys_wind_cap) < 0) allW.push(v.sys_wind_cap);
-    for (let wi = 0; wi < allW.length; wi++) {
-      const W = allW[wi];
+    for (let wi = 0; wi < x_points.length; wi++) {
+      const W = x_points[wi];
       byW[W] = dispatchHourlyForScenario(yearObj.cf, yearObj.dem, W, v, central, shape);
     }
     weather_cache.push(byW);
@@ -1635,18 +1780,27 @@ async function runStochasticSimulation(myGen) {
   }
 
   const W_costs = {};
-  x_points.forEach(function(W) { W_costs[W] = new Float64Array(v.iterations); });
-
-  const cur_costs = new Float64Array(v.iterations);
-  const cur_gas = new Float64Array(v.iterations);
-  const cur_curt = new Float64Array(v.iterations);
-  const cur_peak = new Float64Array(v.iterations);
-  const cur_unserved_mwh = new Float64Array(v.iterations);
-  const cur_unserved_hrs = new Float64Array(v.iterations);
-  const cur_gas_cap = new Float64Array(v.iterations);
-  const cur_ccgt_cap = new Float64Array(v.iterations);
-  const cur_ocgt_cap = new Float64Array(v.iterations);
-  const cur_implied_voll = new Float64Array(v.iterations);
+  const W_gas = {};
+  const W_curt = {};
+  const W_peak = {};
+  const W_unserved_mwh = {};
+  const W_unserved_hrs = {};
+  const W_gas_cap = {};
+  const W_ccgt_cap = {};
+  const W_ocgt_cap = {};
+  const W_implied_voll = {};
+  x_points.forEach(function(W) {
+    W_costs[W] = new Float64Array(v.iterations);
+    W_gas[W] = new Float64Array(v.iterations);
+    W_curt[W] = new Float64Array(v.iterations);
+    W_peak[W] = new Float64Array(v.iterations);
+    W_unserved_mwh[W] = new Float64Array(v.iterations);
+    W_unserved_hrs[W] = new Float64Array(v.iterations);
+    W_gas_cap[W] = new Float64Array(v.iterations);
+    W_ccgt_cap[W] = new Float64Array(v.iterations);
+    W_ocgt_cap[W] = new Float64Array(v.iterations);
+    W_implied_voll[W] = new Float64Array(v.iterations);
+  });
 
   const CHUNK = 8;
   for (let iter = 0; iter < v.iterations; iter++) {
@@ -1658,32 +1812,25 @@ async function runStochasticSimulation(myGen) {
     const growthSame = a.g_demand === central.g_demand;
     const demandSame = a.sys_avg_demand === central.sys_avg_demand;
     const canReuse = upliftSame && growthSame && demandSame && !varyAssumptions;
+    const implied = impliedVollGBP(a, v.reliability_hours);
 
     for (let xi = 0; xi < x_points.length; xi++) {
       const W = x_points[xi];
       const disp = canReuse
         ? weather_cache[w_idx][W]
         : dispatchHourlyForScenario(yearObj.cf, yearObj.dem, W, v, a, shape);
-      W_costs[W][iter] = systemCostFromDispatch(disp, W, disp.gasCap, a, v.g_ef);
+      const gasCap = disp.gasCap;
+      W_costs[W][iter] = systemCostFromDispatch(disp, W, gasCap, a, v.g_ef);
+      W_gas[W][iter] = gasCap > 0 ? (disp.gas_sum / (gasCap * disp.nHours)) : 0;
+      W_curt[W][iter] = disp.wind_gen_sum > 0 ? (disp.wind_gen_sum - disp.wind_used_sum) / disp.wind_gen_sum : 0;
+      W_peak[W][iter] = disp.max_residual;
+      W_unserved_mwh[W][iter] = disp.unserved_sum * 1000;
+      W_unserved_hrs[W][iter] = disp.unserved_hours;
+      W_gas_cap[W][iter] = gasCap;
+      W_ccgt_cap[W][iter] = disp.ccgtCap || 0;
+      W_ocgt_cap[W][iter] = disp.ocgtCap || 0;
+      W_implied_voll[W][iter] = implied;
     }
-
-    let dispCur = canReuse ? weather_cache[w_idx][v.sys_wind_cap] : null;
-    if (!dispCur) {
-      dispCur = dispatchHourlyForScenario(yearObj.cf, yearObj.dem, v.sys_wind_cap, v, a, shape);
-      if (canReuse) weather_cache[w_idx][v.sys_wind_cap] = dispCur;
-    }
-
-    const gasCap = dispCur.gasCap;
-    cur_costs[iter] = systemCostFromDispatch(dispCur, v.sys_wind_cap, gasCap, a, v.g_ef);
-    cur_gas[iter] = gasCap > 0 ? (dispCur.gas_sum / (gasCap * dispCur.nHours)) : 0;
-    cur_curt[iter] = dispCur.wind_gen_sum > 0 ? (dispCur.wind_gen_sum - dispCur.wind_used_sum) / dispCur.wind_gen_sum : 0;
-    cur_peak[iter] = dispCur.max_residual;
-    cur_unserved_mwh[iter] = dispCur.unserved_sum * 1000;
-    cur_unserved_hrs[iter] = dispCur.unserved_hours;
-    cur_gas_cap[iter] = gasCap;
-    cur_ccgt_cap[iter] = dispCur.ccgtCap || 0;
-    cur_ocgt_cap[iter] = dispCur.ocgtCap || 0;
-    cur_implied_voll[iter] = impliedVollGBP(a, v.reliability_hours);
 
     if ((iter + 1) % CHUNK === 0) {
       var pct = Math.min(99, Math.round(100 * (iter + 1) / v.iterations));
@@ -1694,36 +1841,18 @@ async function runStochasticSimulation(myGen) {
   if (myGen !== simGeneration) return false;
   setSimStatus('Running simulation… finishing');
 
-  const med_line = [], p10_line = [], p90_line = [], p99_line = [], max_line = [];
-  x_points.forEach(function(W) {
-    const sorted = Array.from(W_costs[W]).sort(function(a, b) { return a - b; });
-    p10_line.push(getPercentile(sorted, 0.10));
-    med_line.push(getPercentile(sorted, 0.50));
-    p90_line.push(getPercentile(sorted, 0.90));
-    p99_line.push(getPercentile(sorted, 0.99));
-    max_line.push(getPercentile(sorted, 1.0));
-  });
-
-  const sortedCosts = Array.from(cur_costs).sort(function(a, b) { return a - b; });
-  const sortedGas = Array.from(cur_gas).sort(function(a, b) { return a - b; });
-  const sortedCurt = Array.from(cur_curt).sort(function(a, b) { return a - b; });
-  const sortedPeak = Array.from(cur_peak).sort(function(a, b) { return a - b; });
-  const sortedUnMwh = Array.from(cur_unserved_mwh).sort(function(a, b) { return a - b; });
-  const sortedUnHrs = Array.from(cur_unserved_hrs).sort(function(a, b) { return a - b; });
-  const sortedGasCap = Array.from(cur_gas_cap).sort(function(a, b) { return a - b; });
-  const sortedCcgtCap = Array.from(cur_ccgt_cap).sort(function(a, b) { return a - b; });
-  const sortedOcgtCap = Array.from(cur_ocgt_cap).sort(function(a, b) { return a - b; });
-  const sortedImpliedVoll = Array.from(cur_implied_voll).sort(function(a, b) { return a - b; });
-
-  if (myGen !== simGeneration) return false;
-
-  mcResults = {
-    N_weather: N_weather,
-    iterations: v.iterations,
-    vary_mode: v.vary_mode,
-    x_points: x_points,
-    med_line: med_line, p10_line: p10_line, p90_line: p90_line, p99_line: p99_line, max_line: max_line,
-    summary: {
+  function summaryFromWindArrays(W) {
+    const sortedCosts = Array.from(W_costs[W]).sort(function(a, b) { return a - b; });
+    const sortedGas = Array.from(W_gas[W]).sort(function(a, b) { return a - b; });
+    const sortedCurt = Array.from(W_curt[W]).sort(function(a, b) { return a - b; });
+    const sortedPeak = Array.from(W_peak[W]).sort(function(a, b) { return a - b; });
+    const sortedUnMwh = Array.from(W_unserved_mwh[W]).sort(function(a, b) { return a - b; });
+    const sortedUnHrs = Array.from(W_unserved_hrs[W]).sort(function(a, b) { return a - b; });
+    const sortedGasCap = Array.from(W_gas_cap[W]).sort(function(a, b) { return a - b; });
+    const sortedCcgtCap = Array.from(W_ccgt_cap[W]).sort(function(a, b) { return a - b; });
+    const sortedOcgtCap = Array.from(W_ocgt_cap[W]).sort(function(a, b) { return a - b; });
+    const sortedImpliedVoll = Array.from(W_implied_voll[W]).sort(function(a, b) { return a - b; });
+    return {
       p10: getPercentile(sortedCosts, 0.10),
       median: getPercentile(sortedCosts, 0.50),
       p90: getPercentile(sortedCosts, 0.90),
@@ -1746,13 +1875,196 @@ async function runStochasticSimulation(myGen) {
       ocgt_cap_max: sortedOcgtCap[sortedOcgtCap.length - 1],
       implied_voll_median: getPercentile(sortedImpliedVoll, 0.50),
       implied_voll_max: sortedImpliedVoll[sortedImpliedVoll.length - 1]
-    }
+    };
+  }
+
+  const med_line = [], p10_line = [], p90_line = [], p99_line = [], max_line = [];
+  const summaries_by_wind = [];
+  x_points.forEach(function(W) {
+    const sorted = Array.from(W_costs[W]).sort(function(a, b) { return a - b; });
+    p10_line.push(getPercentile(sorted, 0.10));
+    med_line.push(getPercentile(sorted, 0.50));
+    p90_line.push(getPercentile(sorted, 0.90));
+    p99_line.push(getPercentile(sorted, 0.99));
+    max_line.push(getPercentile(sorted, 1.0));
+    summaries_by_wind.push(summaryFromWindArrays(W));
+  });
+
+  if (myGen !== simGeneration) return false;
+
+  const energy_by_wind = computeEnergyByWind(v, x_points);
+  const selIdx = nearestSwingIndex(x_points, v.sys_wind_cap);
+
+  mcResults = {
+    N_weather: N_weather,
+    iterations: v.iterations,
+    vary_mode: v.vary_mode,
+    x_points: x_points,
+    med_line: med_line, p10_line: p10_line, p90_line: p90_line, p99_line: p99_line, max_line: max_line,
+    summaries_by_wind: summaries_by_wind,
+    energy_by_wind: energy_by_wind,
+    summary: summaries_by_wind[selIdx]
   };
   return true;
 }
 
+function computeEnergyByWind(v, x_points) {
+  const gasMWh = v.g_price / 100 / THERM_MWH;
+  const eff = v.g_eff / 100;
+  const fuel = gasMWh / eff;
+  const carbon = v.g_ef * v.g_carbon / eff;
+  const growthScale = 1 + (v.g_demand || 0) / 100;
+  const w_raw = [], d_raw = [];
+  let w_sum = 0, d_sum = 0;
+  for (let i = 0; i < 12; i++) {
+    const wv = parseFloat(el('w_bin_' + i).value) || 0;
+    const dv = parseFloat(el('d_bin_' + i).value) || 0;
+    w_raw.push(wv); d_raw.push(dv);
+    w_sum += wv; d_sum += dv;
+  }
+  const w_norm = w_raw.map(x => w_sum > 0 ? x / w_sum : 1 / 12);
+  const d_norm = d_raw.map(x => d_sum > 0 ? x / d_sum : 1 / 12);
+  const mu_D = d_norm.reduce((sum, d, j) => sum + d * DEMAND_MIDPOINTS[j], 0) || 100;
+  const D_levels = DEMAND_MIDPOINTS.map(m => v.sys_avg_demand * growthScale * m / mu_D);
+  const windCFs = WIND_MIDPOINTS.map(m => Math.min(1, (m / 100) * (1 + (v.w_cf_uplift || 0) / 100)));
+  const out = [];
+  for (let i = 0; i < x_points.length; i++) {
+    const W = x_points[i];
+    const gasCapW = v.auto_gas
+      ? sizeGasHistogram(W, w_norm, d_norm, D_levels, windCFs, v.reliability_hours)
+      : v.sys_gas_cap;
+    const res = runSystemModel(W, v.sys_avg_demand, gasCapW, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs);
+    out.push({
+      wind_gw: W,
+      E_D: res.E_D,
+      E_U: res.E_U,
+      E_C: res.E_C,
+      E_G: res.E_G,
+      E_CCGT: res.E_CCGT,
+      E_OCGT: res.E_OCGT,
+      E_Unserved: res.E_Unserved,
+      gasCap: res.gasCap,
+      ccgtCap: res.ccgtCap,
+      ocgtCap: res.ocgtCap,
+      crossoverHours: res.crossoverHours,
+      crossoverPct: res.crossoverPct,
+      crossoverMode: res.crossoverMode,
+      gasUtil: res.gasUtil,
+      systemCost: res.systemCost,
+      windShare: res.windShare,
+      curtailmentPct: res.curtailmentPct,
+      peakDemand: D_levels[11]
+    });
+  }
+  return out;
+}
+
+function mcSummaryAtWind(windCap) {
+  if (!mcResults || !mcResults.x_points) return null;
+  if (mcResults.summaries_by_wind && mcResults.summaries_by_wind.length) {
+    const idx = nearestSwingIndex(mcResults.x_points, windCap);
+    return mcResults.summaries_by_wind[idx] || mcResults.summary || null;
+  }
+  return mcResults.summary || null;
+}
+
+function energyAtWind(windCap) {
+  if (!mcResults || !mcResults.energy_by_wind || !mcResults.x_points) return null;
+  const idx = nearestSwingIndex(mcResults.x_points, windCap);
+  return mcResults.energy_by_wind[idx] || null;
+}
+
+function drawEnergyChart(res) {
+  const E_D_TWh = res.E_D / 1e6;
+  const E_U_TWh = res.E_U / 1e6;
+  const E_CCGT_TWh = (res.E_CCGT || 0) / 1e6;
+  const E_OCGT_TWh = (res.E_OCGT || 0) / 1e6;
+  const E_C_TWh = res.E_C / 1e6;
+  const tracesA = [
+    {
+      x: ['Demand', 'Electricity supplied'],
+      y: [E_D_TWh, 0],
+      name: 'Demand',
+      type: 'bar',
+      marker: { color: '#4a5568' },
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Demand</extra>'
+    },
+    {
+      x: ['Demand', 'Electricity supplied'],
+      y: [0, E_U_TWh],
+      name: 'Wind electricity used',
+      type: 'bar',
+      marker: { color: '#1f9d55' },
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Wind electricity used</extra>'
+    },
+    {
+      x: ['Demand', 'Electricity supplied'],
+      y: [0, E_CCGT_TWh],
+      name: 'Combined-cycle backup',
+      type: 'bar',
+      marker: { color: '#d9480f' },
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Combined-cycle backup</extra>'
+    },
+    {
+      x: ['Demand', 'Electricity supplied'],
+      y: [0, E_OCGT_TWh],
+      name: 'Open-cycle backup',
+      type: 'bar',
+      marker: { color: '#c05621' },
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Open-cycle backup</extra>'
+    },
+    {
+      x: ['Demand', 'Electricity supplied'],
+      y: [0, E_C_TWh],
+      name: 'Wind that could not be used',
+      type: 'bar',
+      marker: { color: '#adb5bd' },
+      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Wind that could not be used</extra>'
+    }
+  ];
+  const layoutA = {
+    autosize: true,
+    title: { text: wrapChartTitle('Figure 2: Where the year’s electricity comes from'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
+    margin: { t: isNarrowChart() ? 52 : 40, r: chartWidth() < 420 ? 36 : 24, b: isNarrowChart() ? 150 : 120, l: 52 },
+    barmode: 'stack',
+    yaxis: { title: wrapChartTitle('Electricity in a year (terawatt-hours)'), rangemode: 'tozero', fixedrange: true, automargin: true },
+    xaxis: { fixedrange: true, automargin: true },
+    legend: legendBelow(),
+    hovermode: 'x unified',
+    dragmode: false
+  };
+  Plotly.react('sys_energy_chart', tracesA, layoutA, PLOTLY_CONFIG);
+}
+
+function updateWindMarkers(W) {
+  ['sys_cost_chart', 'sys_swing_chart'].forEach(function(id) {
+    const node = el(id);
+    if (!node || node.style.display === 'none') return;
+    try {
+      Plotly.relayout(node, {
+        shapes: [{
+          type: 'line',
+          x0: W,
+          x1: W,
+          yref: 'paper',
+          y0: 0,
+          y1: 1,
+          line: { dash: 'dot', color: '#e53e3e', width: 1.5 }
+        }]
+      });
+    } catch (e) {}
+  });
+}
+
 function draw() {
-  const v = vals();
+  let v = vals();
+  const snapped = snapWindCapacity(v.sys_wind_cap, v);
+  if (snapped !== v.sys_wind_cap) {
+    syncWindCapControls(snapped, v);
+    v = vals();
+  } else {
+    syncWindCapControls(v.sys_wind_cap, v);
+  }
   syncAutoGasUI();
   validateRanges(v);
   
@@ -1806,7 +2118,7 @@ function draw() {
     xaxis: { ...commonHistLayout.xaxis, title: wrapChartTitle('Demand compared with the average (%)') }
   }, PLOTLY_CONFIG);
 
-  // 4. Run calculations for current wind capacity
+  // 4. Run calculations for current wind capacity (prefer stored per-step energy when results match)
   const gasMWh = v.g_price / 100 / THERM_MWH;
   const eff = v.g_eff / 100;
   const fuel = gasMWh / eff;
@@ -1817,75 +2129,24 @@ function draw() {
   const D_levels = DEMAND_MIDPOINTS.map(m => v.sys_avg_demand * growthScale * m / mu_D);
   const windCFs = WIND_MIDPOINTS.map(m => Math.min(1, (m / 100) * (1 + (v.w_cf_uplift || 0) / 100)));
 
-  const gasCapCurrent = v.auto_gas
-    ? sizeGasHistogram(v.sys_wind_cap, w_norm, d_norm, D_levels, windCFs, v.reliability_hours)
-    : v.sys_gas_cap;
-  const res_current = runSystemModel(v.sys_wind_cap, v.sys_avg_demand, gasCapCurrent, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs);
+  const storedEnergy = (resultsBasis && inputsMatchSnapshot(v, resultsBasis)) ? energyAtWind(v.sys_wind_cap) : null;
+  let res_current;
+  let gasCapCurrent;
+  if (storedEnergy) {
+    res_current = storedEnergy;
+    gasCapCurrent = storedEnergy.gasCap;
+  } else {
+    gasCapCurrent = v.auto_gas
+      ? sizeGasHistogram(v.sys_wind_cap, w_norm, d_norm, D_levels, windCFs, v.reliability_hours)
+      : v.sys_gas_cap;
+    res_current = runSystemModel(v.sys_wind_cap, v.sys_avg_demand, gasCapCurrent, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs);
+  }
   const impliedVollCentral = impliedVollGBP(centralAssumptions(v), v.reliability_hours);
-  
-  const E_D_TWh = res_current.E_D / 1e6;
-  const E_U_TWh = res_current.E_U / 1e6;
-  const E_G_TWh = res_current.E_G / 1e6;
   const E_CCGT_TWh = (res_current.E_CCGT || 0) / 1e6;
   const E_OCGT_TWh = (res_current.E_OCGT || 0) / 1e6;
-  const E_C_TWh = res_current.E_C / 1e6;
+  const peak_demand_val = (res_current.peakDemand != null ? res_current.peakDemand : D_levels[11]).toFixed(1);
 
-  const tracesA = [
-    {
-      x: ['Demand', 'Electricity supplied'],
-      y: [E_D_TWh, 0],
-      name: 'Demand',
-      type: 'bar',
-      marker: { color: '#4a5568' },
-      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Demand</extra>'
-    },
-    {
-      x: ['Demand', 'Electricity supplied'],
-      y: [0, E_U_TWh],
-      name: 'Wind electricity used',
-      type: 'bar',
-      marker: { color: '#1f9d55' },
-      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Wind electricity used</extra>'
-    },
-    {
-      x: ['Demand', 'Electricity supplied'],
-      y: [0, E_CCGT_TWh],
-      name: 'Combined-cycle backup',
-      type: 'bar',
-      marker: { color: '#d9480f' },
-      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Combined-cycle backup</extra>'
-    },
-    {
-      x: ['Demand', 'Electricity supplied'],
-      y: [0, E_OCGT_TWh],
-      name: 'Open-cycle backup',
-      type: 'bar',
-      marker: { color: '#c05621' },
-      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Open-cycle backup</extra>'
-    },
-    {
-      x: ['Demand', 'Electricity supplied'],
-      y: [0, E_C_TWh],
-      name: 'Wind that could not be used',
-      type: 'bar',
-      marker: { color: '#adb5bd' },
-      hovertemplate: '%{y:.2f} terawatt-hours a year<extra>Wind that could not be used</extra>'
-    }
-  ];
-
-  const layoutA = {
-    autosize: true,
-    title: { text: wrapChartTitle('Figure 2: Where the year’s electricity comes from'), font: { size: isNarrowChart() ? 11 : 12, color: '#333' } },
-    margin: { t: isNarrowChart() ? 52 : 40, r: chartWidth() < 420 ? 36 : 24, b: isNarrowChart() ? 150 : 120, l: 52 },
-    barmode: 'stack',
-    yaxis: { title: wrapChartTitle('Electricity in a year (terawatt-hours)'), rangemode: 'tozero', fixedrange: true, automargin: true },
-    xaxis: { fixedrange: true, automargin: true },
-    legend: legendBelow(),
-    hovermode: 'x unified',
-    dragmode: false
-  };
-
-  Plotly.react('sys_energy_chart', tracesA, layoutA, PLOTLY_CONFIG);
+  drawEnergyChart(res_current);
 
   const wind_caps = [];
   const system_costs = [];
@@ -2010,6 +2271,8 @@ function draw() {
   };
 
   Plotly.react('sys_cost_chart', tracesB, layoutB, PLOTLY_CONFIG);
+  __lastOptimalWind = optimal_wind;
+  __lastMinCost = min_cost;
 
   const tornado = runTornado(v);
   drawSwingChart(v);
@@ -2018,7 +2281,6 @@ function draw() {
   const curtail_pct = res_current.curtailmentPct.toFixed(1);
   const gas_util_pct = (res_current.gasUtil * 100).toFixed(1);
   const sys_cost = res_current.systemCost.toFixed(2);
-  const peak_demand_val = D_levels[11].toFixed(1);
 
   let summaryText = `With <b>${v.sys_wind_cap} gigawatts</b> of wind: ` +
     `wind supplies <b>${w_share}%</b> of demand, ` +
@@ -2029,8 +2291,8 @@ function draw() {
     `Highest demand in the simple yearly picture: <b>${peak_demand_val} gigawatts</b>.`;
 
   if (v.auto_gas) {
-    summaryText += `<br>Gas backup chosen for this amount of wind: <b>${gasCapCurrent.toFixed(1)} gigawatts</b>, so that demand exceeds supply for no more than the ${infoTerm('lole', 'reliability standard')} of ${v.reliability_hours} hours a year.`;
-  } else if (v.sys_gas_cap < D_levels[11]) {
+    summaryText += `<br>Gas backup chosen for this amount of wind: <b>${Number(gasCapCurrent).toFixed(1)} gigawatts</b>, so that demand exceeds supply for no more than the ${infoTerm('lole', 'reliability standard')} of ${v.reliability_hours} hours a year.`;
+  } else if (v.sys_gas_cap < (res_current.peakDemand != null ? res_current.peakDemand : D_levels[11])) {
     summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">Warning: gas backup (${v.sys_gas_cap.toFixed(1)} gigawatts) is smaller than the highest demand (${peak_demand_val} gigawatts).</span>`;
   }
   const crossH = res_current.crossoverHours;
@@ -2047,8 +2309,9 @@ function draw() {
     summaryText += `<br>In the simple yearly picture, <b>${res_current.E_Unserved.toFixed(0)} megawatt-hours</b> of demand could not be met. That shortfall is charged at the value of lost load.`;
   }
 
-  if (mcResults && mcResults.summary) {
-    const s = mcResults.summary;
+  const mcSummaryNow = mcSummaryAtWind(v.sys_wind_cap);
+  if (mcResults && mcSummaryNow) {
+    const s = mcSummaryNow;
     const varyLabel = mcResults.vary_mode === 'Weather only' ? 'weather only' : mcResults.vary_mode === 'Assumptions only' ? 'assumptions only' : 'weather and assumptions';
     summaryText += `<br><div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd; font-size: 0.85rem;">` +
       `<b>Random simulation (${mcResults.iterations} simulated years, changing ${varyLabel}, using ${mcResults.N_weather} weather years):</b><br>` +
@@ -2075,9 +2338,9 @@ function draw() {
       return r;
     });
     const top = topRows.map(function(r) {
-      return r.label + ' (' + assumptionDirectionPhrase(r) + ')';
+      return withParamPrefix(r.key, (r.label || '').replace(/^P\d+\s+/, '')) + ' (' + assumptionDirectionPhrase(r) + ')';
     }).join('; ');
-    console.log('TORNADO_TOP3', JSON.stringify(topRows.map(r => ({ label: r.label, swing: r.swing, signed: r.signed, cMin: r.cMin, cMax: r.cMax, base: tornado.baseCost }))));
+    console.log('TORNADO_TOP3', JSON.stringify(topRows.map(r => ({ key: r.key, label: withParamPrefix(r.key, (r.label || '').replace(/^P\d+\s+/, '')), swing: r.swing, signed: r.signed, cMin: r.cMin, cMax: r.cMax, base: tornado.baseCost }))));
     let directionNote = '';
     const growth = tornado.rows.find(function(r) { return r.key === 'g_demand'; });
     if (growth) {
@@ -2293,15 +2556,131 @@ async function fetchDataset() {
   }
 }
 
+var __lastOptimalWind = 0;
+var __lastMinCost = 0;
+var __windScrubbing = false;
+
+function applyWindCapacityView(rawValue) {
+  const v0 = vals();
+  const snapped = snapWindCapacity(rawValue, v0);
+  syncWindCapControls(snapped, v0);
+  const v = vals();
+  const canUseStored = !!(mcResults && resultsBasis && inputsMatchSnapshot(v, resultsBasis) &&
+    ((mcResults.energy_by_wind && mcResults.energy_by_wind.length) || (__swingCache && __swingCache.baseCosts)));
+  if (!canUseStored) {
+    draw();
+    return;
+  }
+  __windScrubbing = true;
+  try {
+    const stored = energyAtWind(v.sys_wind_cap);
+    if (stored) drawEnergyChart(stored);
+    const tornado = runTornado(v);
+    drawSwingChart(v);
+    updateWindMarkers(v.sys_wind_cap);
+
+    // Rebuild summary using stored step results; keep last optimal wind from full draw.
+    const res_current = stored || energyAtWind(v.sys_wind_cap);
+    if (res_current) {
+      const impliedVollCentral = impliedVollGBP(centralAssumptions(v), v.reliability_hours);
+      const E_CCGT_TWh = (res_current.E_CCGT || 0) / 1e6;
+      const E_OCGT_TWh = (res_current.E_OCGT || 0) / 1e6;
+      const peak_demand_val = (res_current.peakDemand != null ? res_current.peakDemand : 0).toFixed(1);
+      const w_share = res_current.windShare.toFixed(1);
+      const curtail_pct = res_current.curtailmentPct.toFixed(1);
+      const gas_util_pct = (res_current.gasUtil * 100).toFixed(1);
+      const sys_cost = res_current.systemCost.toFixed(2);
+      let summaryText = `With <b>${v.sys_wind_cap} gigawatts</b> of wind: ` +
+        `wind supplies <b>${w_share}%</b> of demand, ` +
+        `<b>${curtail_pct}%</b> of the wind that could have been generated is unused, ` +
+        `the gas plants run <b>${gas_util_pct}%</b> of the time they could run, and ` +
+        `the yearly cost is <b>${sys_cost} pence per kilowatt-hour</b>.<br>` +
+        `The wind capacity with the lowest yearly cost on this chart is <b>${__lastOptimalWind} gigawatts</b> (cost: <b>${__lastMinCost.toFixed(2)} pence per kilowatt-hour</b>).<br>` +
+        `Highest demand in the simple yearly picture: <b>${peak_demand_val} gigawatts</b>.`;
+      if (v.auto_gas) {
+        summaryText += `<br>Gas backup chosen for this amount of wind: <b>${Number(res_current.gasCap).toFixed(1)} gigawatts</b>, so that demand exceeds supply for no more than the ${infoTerm('lole', 'reliability standard')} of ${v.reliability_hours} hours a year.`;
+      }
+      const crossH = res_current.crossoverHours;
+      const crossLabel = res_current.crossoverMode === 'all_ocgt'
+        ? 'all open-cycle plant, because open-cycle is cheaper both to keep ready and to run'
+        : res_current.crossoverMode === 'all_ccgt'
+          ? 'all combined-cycle plant, because combined-cycle is cheaper both to keep ready and to run'
+          : `<b>${Number(crossH).toFixed(0)} hours a year</b> (${Number(res_current.crossoverPct).toFixed(1)}% of the year)`;
+      summaryText += `<br>Plants that would run for fewer than ${crossLabel} are given to open-cycle gas. Plants that would run longer are given to combined-cycle gas.`;
+      summaryText += `<br>Gas split at this wind capacity: ${infoTerm('ccgt', 'combined-cycle gas turbine')} <b>${(res_current.ccgtCap || 0).toFixed(1)} gigawatts</b>, ${infoTerm('ocgt', 'open-cycle gas turbine')} <b>${(res_current.ocgtCap || 0).toFixed(1)} gigawatts</b>.`;
+      summaryText += `<br>Electricity from gas: combined-cycle <b>${E_CCGT_TWh.toFixed(2)} terawatt-hours</b>, open-cycle <b>${E_OCGT_TWh.toFixed(2)} terawatt-hours</b>.`;
+      summaryText += `<br>The ${infoTerm('voll', 'value of lost load')} you entered is <b>£${v.voll.toLocaleString('en-GB')} per megawatt-hour</b>. The value implied by the cost of the last bit of open-cycle backup is <b>£${Math.round(impliedVollCentral).toLocaleString('en-GB')} per megawatt-hour</b>, using ${v.reliability_hours} hours a year.`;
+      if (res_current.E_Unserved > 0) {
+        summaryText += `<br>In the simple yearly picture, <b>${res_current.E_Unserved.toFixed(0)} megawatt-hours</b> of demand could not be met. That shortfall is charged at the value of lost load.`;
+      }
+      const mcSummaryNow = mcSummaryAtWind(v.sys_wind_cap);
+      if (mcResults && mcSummaryNow) {
+        const s = mcSummaryNow;
+        const varyLabel = mcResults.vary_mode === 'Weather only' ? 'weather only' : mcResults.vary_mode === 'Assumptions only' ? 'assumptions only' : 'weather and assumptions';
+        summaryText += `<br><div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ddd; font-size: 0.85rem;">` +
+          `<b>Random simulation (${mcResults.iterations} simulated years, changing ${varyLabel}, using ${mcResults.N_weather} weather years):</b><br>` +
+          `• Yearly cost: simulation median <b>${s.median.toFixed(2)} pence per kilowatt-hour</b> (${infoTerm('pct', '10th to 90th percentile')}: ${s.p10.toFixed(2)} to ${s.p90.toFixed(2)}; ${infoTerm('p99', '99th percentile')}: ${s.p99.toFixed(2)}; simulation worst case: <span style="color: #e53e3e; font-weight: bold;">${s.max.toFixed(2)} pence per kilowatt-hour</span>)<br>` +
+          `• How fully the gas plants ran: <b>${s.gas_min.toFixed(1)}% to ${s.gas_max.toFixed(1)}%</b><br>` +
+          `• Wind that could not be used: <b>${s.curt_min.toFixed(1)}% to ${s.curt_max.toFixed(1)}%</b><br>` +
+          `• Demand that could not be met: simulation median <b>${s.unserved_mwh_median.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_median.toFixed(0)} hours); worst case <b>${s.unserved_mwh_max.toFixed(0)} megawatt-hours a year</b> (${s.unserved_hrs_max.toFixed(0)} hours)<br>` +
+          `• Largest gap between demand and wind in any simulated year: <b>${s.worst_peak.toFixed(1)} gigawatts</b>`;
+        if (v.auto_gas) {
+          summaryText += `<br>• Gas backup size: simulation median <b>${s.gas_cap_median.toFixed(1)} gigawatts</b>; worst case <b>${s.gas_cap_max.toFixed(1)} gigawatts</b>`;
+        }
+        summaryText += `<br>• Value of lost load implied by open-cycle plant: simulation median <b>£${Math.round(s.implied_voll_median).toLocaleString('en-GB')} per megawatt-hour</b>; worst case <b>£${Math.round(s.implied_voll_max).toLocaleString('en-GB')} per megawatt-hour</b>`;
+        summaryText += `<br>• Combined-cycle capacity: simulation median <b>${s.ccgt_cap_median.toFixed(1)} gigawatts</b>; worst case <b>${s.ccgt_cap_max.toFixed(1)} gigawatts</b>`;
+        summaryText += `<br>• Open-cycle capacity: simulation median <b>${s.ocgt_cap_median.toFixed(1)} gigawatts</b>; worst case <b>${s.ocgt_cap_max.toFixed(1)} gigawatts</b>`;
+        summaryText += `</div>`;
+      }
+      if (tornado && tornado.rows) {
+        window.__tornado = tornado;
+        const topRows = tornado.rows.slice(0, 3);
+        const top = topRows.map(function(r) {
+          return withParamPrefix(r.key, (r.label || '').replace(/^P\d+\s+/, '')) + ' (' + assumptionDirectionPhrase(r) + ')';
+        }).join('; ');
+        let directionNote = '';
+        const growth = tornado.rows.find(function(r) { return r.key === 'g_demand'; });
+        if (growth) {
+          if (typeof growth.signed !== 'number') growth.signed = growth.cMax - growth.cMin;
+          if (growth.signed < -1e-9) {
+            directionNote = ' Higher demand growth can lower the cost per kilowatt-hour because fixed build and keep-ready costs are spread over more electricity, and gas backup is auto-sized to the reliability standard rather than held fixed.';
+          } else if (growth.signed > 1e-9) {
+            directionNote = ' Higher demand growth raises the cost per kilowatt-hour in this run.';
+          }
+        }
+        summaryText += `<br><div style="margin-top: 8px; font-size: 0.85rem;"><b>Assumptions that move the yearly cost most, at ${v.sys_wind_cap} gigawatts of wind, using ${tornado.year} hourly weather:</b> ${top}.${directionNote} The worst case across all the simulated years is the figure to plan for, because the lights must stay on even in the worst year.</div>`;
+      }
+      el('sys_summary').innerHTML = summaryText;
+    }
+    history.replaceState(null, '', '#' + hashStateParams().toString());
+    updateResultsMatchFlag();
+  } finally {
+    __windScrubbing = false;
+  }
+}
+
 load();
 
 ids.forEach(id => {
   const element = el(id);
-  if (element) {
-    element.addEventListener('input', () => { draw(); });
-    element.addEventListener('change', () => { draw(); });
+  if (!element) return;
+  if (id === 'sys_wind_cap') {
+    element.addEventListener('input', function() { applyWindCapacityView(element.value); });
+    element.addEventListener('change', function() { applyWindCapacityView(element.value); });
+    return;
   }
+  element.addEventListener('input', () => { draw(); });
+  element.addEventListener('change', () => { draw(); });
 });
+
+if (el('sys_wind_cap_slider')) {
+  el('sys_wind_cap_slider').addEventListener('input', function() {
+    applyWindCapacityView(el('sys_wind_cap_slider').value);
+  });
+  el('sys_wind_cap_slider').addEventListener('change', function() {
+    applyWindCapacityView(el('sys_wind_cap_slider').value);
+  });
+}
 
 el('copy').onclick = () => navigator.clipboard.writeText(location.href).then(() => { el('copy').textContent = 'Link copied'; setTimeout(() => el('copy').textContent = 'Copy link with these assumptions', 1500); });
 
@@ -2326,7 +2705,7 @@ if (el('reset_top')) el('reset_top').onclick = () => { resetToDefaults(); };
 const HELP = {
   sys_avg_demand: 'Average electricity demand is the typical power the country uses across the year. It matters because higher demand means more gas, and a greater chance that supply falls short. Choosing a real year sets this to that year’s average. The usual range is about 26 to 31 gigawatts.',
   g_demand: 'Demand growth (weighted towards winter) raises electricity use, with a bigger rise in winter. Higher growth raises the busiest hours and the gas backup needed to keep the lights on. The usual value is zero, because the chosen year already sets demand.',
-  sys_wind_cap: 'Wind capacity for Figures 2 to 4 and the summary sets the red dotted marker on Figure 1 and the wind level used for Figure 2, Figure 3, Figure 4 and the summary numbers. The Figure 1 curves themselves sweep all wind capacities up to the chart maximum, so this input has no minimum or maximum. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
+  sys_wind_cap: 'Wind capacity for Figures 2 to 4 and the summary sits above Figure 2 as a slider and number box. It sets the red dotted marker on Figure 1 and Figure 4 and the wind level used for Figure 2, Figure 3, Figure 4 and the summary numbers. It snaps to the wind steps already computed (usually every 5 gigawatts). Changing it updates those views at once from stored results and does not re-run the simulation or show the mismatch warning. The Figure 1 curves themselves still sweep all wind capacities up to the chart maximum. The usual value is 30 gigawatts, a starting point for the discussion rather than a measured fleet size.',
   wacc: 'The weighted average cost of capital is the blended interest rate that investors and lenders require. It sets how much every pound of capital cost adds to each year’s bill, through the capital recovery factor. A higher rate therefore hits capital-heavy wind harder than fuel-heavy gas. The usual value of 7 percent is an illustrative placeholder.',
   voll: 'The value of lost load is the cost charged when demand cannot be met, for each megawatt-hour that goes unserved. It makes a shortage show up in the yearly cost. The usual £17,000 per megawatt-hour follows the London Economics 2013 study used when Great Britain set its reliability rules.',
   w_capex: 'Wind capital cost is what it costs to build the wind farm, per kilowatt, before interest. It is spread over the working life and is usually the largest part of wind cost. The usual £1,400 per kilowatt is an illustrative placeholder.',
@@ -2368,9 +2747,11 @@ function infoTerm(key, text) {
 function decorateParamRows() {
   var rows = document.querySelectorAll('.param-table tbody tr');
   for (var i = 0; i < rows.length; i++) {
-    var cell = rows[i].cells ? rows[i].cells[0] : rows[i].querySelector('td');
     var input = rows[i].querySelector('input');
-    if (!cell || !input || !HELP[input.id]) continue;
+    if (!input || !HELP[input.id]) continue;
+    // Name cell is second when a Ref column is present.
+    var cell = rows[i].cells && rows[i].cells.length > 1 ? rows[i].cells[1] : rows[i].querySelector('td:not(.param-ref)');
+    if (!cell) continue;
     if (cell.querySelector('.hint-term')) continue;
     var name = cell.textContent.replace(/^\s+|\s+$/g, '');
     var btn = document.createElement('button');
@@ -2415,7 +2796,12 @@ function showInfoBubble(btn) {
     closeInfoBubble();
     return;
   }
-  bubble.textContent = HELP[key];
+  var text = HELP[key];
+  var pref = paramPNumber(key);
+  if (pref && text.indexOf(pref + ' ') !== 0 && text.indexOf(pref + '.') !== 0) {
+    text = pref + ' ' + text;
+  }
+  bubble.textContent = text;
   bubble.className = 'info-bubble open';
   openInfoButton = btn;
   placeInfoBubble(btn);
