@@ -78,9 +78,14 @@ for (const mode of modes) {
     logs.summary = mcResults && mcResults.summary;
     logs.meta = mcResults && { iterations: mcResults.iterations, N_weather: mcResults.N_weather, vary_mode: mcResults.vary_mode };
     draw();
-    logs.tornado = window.__tornado && window.__tornado.rows.slice(0, 3).map(r => ({
-      label: r.label, swing: r.swing, cMin: r.cMin, cMax: r.cMax, base: window.__tornado.baseCost
-    }));
+    logs.tornado = window.__tornado && window.__tornado.rows.slice()
+      .sort((a, b) => (b.swing || 0) - (a.swing || 0))
+      .slice(0, 3)
+      .map(r => ({
+        label: r.label, swing: r.swing, cMin: r.cMin, cMax: r.cMax, base: window.__tornado.baseCost
+      }));
+    logs.tornadoOrder = window.__tornado && window.__tornado.rows.map(r => r.key);
+    logs.tornadoXRange = window.__tornadoXRange || null;
     logs.avgDemand = document.getElementById('sys_avg_demand').value;
     logs.gasCapInput = document.getElementById('sys_gas_cap').value;
     logs.autoGas = document.getElementById('auto_gas').checked;

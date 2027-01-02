@@ -1,5 +1,5 @@
 /**
- * Startup / hash / layout checks for v1.9.2.
+ * Startup / hash / layout checks for v1.9.3.
  * Usage: node scripts/test_startup_hash.mjs
  */
 import { chromium } from 'playwright';
@@ -117,7 +117,7 @@ async function newPage(viewport) {
 // 3) Same-version hash with one changed input → auto-run once, then no mismatch
 {
   const page = await newPage({ width: 390, height: 844 });
-  await page.goto(base + '#v=1.9.2&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
+  await page.goto(base + '#v=1.9.3&wacc=8&selected_year=2022&tab=main', { waitUntil: 'networkidle' });
   const snap = await waitForReady(page, { expectMismatch: false, waitForSim: true });
   if (snap.wacc !== '8') throw new Error('Expected wacc=8 from same-version hash, got ' + snap.wacc);
   // Missing params should default; wacc stays 8
@@ -182,9 +182,246 @@ async function newPage(viewport) {
     document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(250);
-  await page.screenshot({ path: join(outDir, 'v192-wind-slider-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-wind-slider-390.png'), fullPage: false });
   results.push({ case: 'wind-scrub-no-mismatch', ok: true, before, after, markers });
   await page.close();
+}
+
+// 4b) Figure 3 fixed P-order and fixed x-range while scrubbing wind
+{
+  const page = await newPage({ width: 390, height: 1200 });
+  await page.goto(base, { waitUntil: 'networkidle' });
+  await waitForReady(page, { expectMismatch: false });
+  const readTornado = () => page.evaluate(() => {
+    const gd = document.getElementById('sys_tornado_chart');
+    const cats = (gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.categoryarray) || [];
+    const range = (gd && gd.layout && gd.layout.xaxis && gd.layout.xaxis.range) || null;
+    const keys = (window.__tornado && window.__tornado.rows) ? window.__tornado.rows.map(r => r.key) : [];
+    const topLabel = cats.length ? String(cats[cats.length - 1]) : '';
+    const bottomLabel = cats.length ? String(cats[0]) : '';
+    return {
+      n: keys.length,
+      keys,
+      topLabel,
+      bottomLabel,
+      range: range ? [Number(range[0]), Number(range[1])] : null,
+      storedRange: window.__tornadoXRange || null
+    };
+  });
+  const at30 = await readTornado();
+  if (!at30.n || at30.n < 20) throw new Error('Expected all tornado rows: ' + JSON.stringify(at30));
+  if (at30.keys[0] !== 'sys_avg_demand') throw new Error('Expected P1 (sys_avg_demand) first in tornado rows: ' + at30.keys[0]);
+  if (!/^P1\b/.test(at30.topLabel.replace(/<br>/g, ' '))) {
+    throw new Error('Expected P1 at top of Figure 3: ' + at30.topLabel);
+  }
+  if (!at30.range || !(at30.range[0] < 0) || !(at30.range[1] > 0)) {
+    throw new Error('Expected fixed bipolar x-range: ' + JSON.stringify(at30.range));
+  }
+  await page.fill('#sys_wind_cap', '0');
+  await page.waitForTimeout(500);
+  const at0 = await readTornado();
+  await page.fill('#sys_wind_cap', '100');
+  await page.waitForTimeout(500);
+  const at100 = await readTornado();
+  if (at0.keys.join(',') !== at30.keys.join(',') || at100.keys.join(',') !== at30.keys.join(',')) {
+    throw new Error('Tornado row order changed while scrubbing wind');
+  }
+  const sameRange = (a, b) => a && b && Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+  if (!sameRange(at0.range, at30.range) || !sameRange(at100.range, at30.range)) {
+    throw new Error('Tornado x-range changed while scrubbing: ' + JSON.stringify({ at30, at0, at100 }));
+  }
+  await page.evaluate(() => {
+    document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v193-fig3-fixed-axes-390.png'), fullPage: false });
+  results.push({ case: 'tornado-fixed-axes', ok: true, at30, at0, at100 });
+  await page.close();
+}
+
+// 4c) Figure 3 short chart labels do not multi-wrap / overlap at 390 and 1024
+{
+  async function assertShortLabels(width) {
+    const page = await newPage({ width, height: 1400 });
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await waitForReady(page, { expectMismatch: false });
+    const info = await page.evaluate(() => {
+      const gd = document.getElementById('sys_tornado_chart');
+      const cats = (gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.categoryarray) || [];
+      const swing = document.getElementById('sys_swing_chart');
+      const legendNames = (swing && swing.data) ? swing.data.map(t => t.name) : [];
+      const p19 = cats.find(c => /^P19\b/.test(String(c).replace(/<br>/g, ' '))) || '';
+      const maxBreaks = cats.reduce((m, c) => Math.max(m, String(c).split('<br>').length - 1), 0);
+      const longestPlain = cats.reduce((m, c) => Math.max(m, String(c).replace(/<br>/g, ' ').length), 0);
+      return {
+        p19: String(p19),
+        maxBreaks,
+        longestPlain,
+        n: cats.length,
+        height: gd.layout.height,
+        legendP19: legendNames.find(n => /^P19\b/.test(n || '')) || '',
+        hoverHasFullP19: !!(swing && swing.data && swing.data.some(t =>
+          Array.isArray(t.customdata) && t.customdata.some(x => /start cost spread over each megawatt-hour/i.test(String(x || '')))
+        ))
+      };
+    });
+    if (!info.n) throw new Error('No tornado labels at width ' + width);
+    if (info.maxBreaks > 1) {
+      throw new Error('Tornado labels wrap too many lines at ' + width + ': ' + JSON.stringify(info));
+    }
+    if (!/P19 Combined-cycle start cost per MWh|P19 Start\/MWh/.test(info.p19.replace(/<br>/g, ' '))) {
+      throw new Error('Expected short P19 chart label at ' + width + ': ' + info.p19);
+    }
+    if (width >= 600 && info.longestPlain > 42) {
+      throw new Error('Chart labels longer than ~35–40 chars at ' + width + ': ' + JSON.stringify(info));
+    }
+    if (!/P19 Combined-cycle start cost per MWh/.test(info.legendP19)) {
+      throw new Error('Expected short P19 in Figure 4 legend at ' + width + ': ' + info.legendP19);
+    }
+    if (!info.hoverHasFullP19) {
+      throw new Error('Expected Figure 4 hover customdata to keep the full P19 name at ' + width);
+    }
+    const bandInfo = await page.evaluate(() => {
+      const swing = document.getElementById('sys_swing_chart');
+      const data = swing && swing.data ? swing.data : [];
+      const p5 = data.filter(t => /^P5\b/.test(t.name || ''));
+      const p15 = data.filter(t => /^P15\b/.test(t.name || ''));
+      const colors = {};
+      data.forEach(t => {
+        if (!t.showlegend) return;
+        const c = (t.line && t.line.color) || '';
+        colors[t.name] = c;
+      });
+      const unique = new Set(Object.values(colors));
+      return {
+        p5Count: p5.length,
+        p15Count: p15.length,
+        p5Color: p5[0] && p5[0].line && p5[0].line.color,
+        p15Color: p15[0] && p15[0].line && p15[0].line.color,
+        hasFill: data.some(t => t.fill === 'tonexty'),
+        yTitle: ((swing.layout && swing.layout.yaxis && swing.layout.yaxis.title && swing.layout.yaxis.title.text) || '').replace(/<br>/g, ' '),
+        uniqueLegendColors: unique.size,
+        legendCount: Object.keys(colors).length,
+        hasWhiskers: !!(document.getElementById('sys_tornado_chart').data || []).some(t => t.error_x),
+        topN: document.getElementById('swing_top_n') && document.getElementById('swing_top_n').value,
+        controlsVisible: document.getElementById('swing_view_controls').style.display !== 'none'
+      };
+    });
+    if (!(bandInfo.p5Count >= 2 && bandInfo.p15Count >= 2 && bandInfo.hasFill)) {
+      throw new Error('Expected Figure 4 min/max band traces at ' + width + ': ' + JSON.stringify(bandInfo));
+    }
+    if (!bandInfo.p5Color || bandInfo.p5Color === bandInfo.p15Color) {
+      throw new Error('P5 and P15 must have distinct colours at ' + width + ': ' + JSON.stringify(bandInfo));
+    }
+    if (!/Change in cost from usual/.test(bandInfo.yTitle)) {
+      throw new Error('Expected Figure 4 y-axis title at ' + width + ': ' + bandInfo.yTitle);
+    }
+    if (!bandInfo.hasWhiskers) throw new Error('Expected Figure 3 whiskers (error_x) at ' + width);
+    if (!bandInfo.controlsVisible || bandInfo.topN !== '6') {
+      throw new Error('Expected Figure 4 top-N controls at ' + width + ': ' + JSON.stringify(bandInfo));
+    }
+    if (bandInfo.uniqueLegendColors < bandInfo.legendCount) {
+      throw new Error('Duplicate Figure 4 legend colours at ' + width + ': ' + JSON.stringify(bandInfo));
+    }
+    info.bandInfo = bandInfo;
+    await page.evaluate(() => {
+      const el = document.getElementById('sys_tornado_chart');
+      const y = el.getBoundingClientRect().top + window.scrollY - 90;
+      window.scrollTo(0, Math.max(0, y));
+    });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(outDir, 'v193-fig3-short-labels-' + width + '.png'), fullPage: false });
+    await page.close();
+    return info;
+  }
+  const at390 = await assertShortLabels(390);
+  const at1024 = await assertShortLabels(1024);
+  results.push({ case: 'tornado-short-labels', ok: true, at390, at1024 });
+}
+
+// 4d) Figure 3 host shows full plot; Figure 4 short y-title + distinct P5/P15 styles
+{
+  async function assertFullTornado(width) {
+    const page = await newPage({ width, height: 1600 });
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await waitForReady(page, { expectMismatch: false });
+    await page.waitForTimeout(400);
+    const info = await page.evaluate(() => {
+      const gd = document.getElementById('sys_tornado_chart');
+      const swing = document.getElementById('sys_swing_chart');
+      const key = document.getElementById('sys_swing_chart_key');
+      const hostH = gd.getBoundingClientRect().height;
+      const layoutH = gd.layout && gd.layout.height;
+      const svg = gd.querySelector('.main-svg, .js-plotly-plot .svg-container svg, svg.main-svg');
+      const svgH = svg ? svg.getBoundingClientRect().height : 0;
+      const cats = (gd.layout && gd.layout.yaxis && gd.layout.yaxis.categoryarray) || [];
+      const bottomLabel = cats.length ? String(cats[0]).replace(/<br>/g, ' ') : '';
+      const xTitle = (gd.layout && gd.layout.xaxis && gd.layout.xaxis.title && gd.layout.xaxis.title.text) || '';
+      const legendNames = (gd.data || []).map(t => t.name).filter(Boolean);
+      const yTitle = (swing.layout && swing.layout.yaxis && swing.layout.yaxis.title && swing.layout.yaxis.title.text) || '';
+      const p5 = (swing.data || []).find(t => /^P5\b/.test(t.name || ''));
+      const p15 = (swing.data || []).find(t => /^P15\b/.test(t.name || ''));
+      const styleKey = t => [(t.line && t.line.color) || '', (t.line && t.line.dash) || 'solid'].join('|');
+      const colors = (swing.data || []).map(t => styleKey(t));
+      const unique = new Set(colors);
+      return {
+        hostH,
+        layoutH,
+        svgH,
+        bottomLabel,
+        xTitle: String(xTitle).replace(/<br>/g, ' '),
+        legendNames,
+        hostFitsPlot: hostH + 1 >= Math.min(layoutH || 0, svgH || 0),
+        yTitle: String(yTitle).replace(/<br>/g, ' '),
+        keyText: key ? key.textContent : '',
+        keyVisible: !!(key && key.style.display !== 'none'),
+        p5Style: p5 ? styleKey(p5) : null,
+        p15Style: p15 ? styleKey(p15) : null,
+        uniqueStyles: unique.size,
+        nSeries: colors.length
+      };
+    });
+    if (!(info.hostH > 600) || !(info.svgH > 600)) {
+      throw new Error('Expected tall tornado host/SVG at ' + width + ': ' + JSON.stringify(info));
+    }
+    if (!info.hostFitsPlot) throw new Error('Tornado host shorter than plot at ' + width + ': ' + JSON.stringify(info));
+    if (!/^P24\b/.test(info.bottomLabel)) throw new Error('Expected P24 at bottom of Figure 3 at ' + width + ': ' + info.bottomLabel);
+    if (!/Change in yearly cost/.test(info.xTitle)) throw new Error('Missing Figure 3 x-axis title at ' + width + ': ' + info.xTitle);
+    if (!info.legendNames.includes('Assumption at its minimum') || !info.legendNames.includes('Assumption at its maximum')) {
+      throw new Error('Missing Figure 3 min/max legend at ' + width + ': ' + JSON.stringify(info.legendNames));
+    }
+    if (!(info.legendNames || []).some(n => /Range across wind/i.test(n || ''))) {
+      // Whisker traces may hide from legend; still require error bars via short-label case.
+    }
+    if (!/Change in cost from usual \(p\/kWh\)/.test(info.yTitle)) {
+      throw new Error('Expected short Figure 4 y-axis title at ' + width + ': ' + info.yTitle);
+    }
+    if (!info.keyVisible || !/minimum or maximum/.test(info.keyText)) {
+      throw new Error('Expected Figure 4 full y-axis caption at ' + width + ': ' + JSON.stringify(info));
+    }
+    if (!info.p5Style || !info.p15Style || info.p5Style.split('|')[0] === info.p15Style.split('|')[0]) {
+      throw new Error('P5 and P15 must have distinct colours at ' + width + ': ' + JSON.stringify(info));
+    }
+    const legendColors = await page.evaluate(() => {
+      const swing = document.getElementById('sys_swing_chart');
+      const map = {};
+      (swing.data || []).forEach(t => {
+        if (!t.showlegend) return;
+        map[t.name] = (t.line && t.line.color) || '';
+      });
+      return map;
+    });
+    if (new Set(Object.values(legendColors)).size < Object.keys(legendColors).length) {
+      throw new Error('Duplicate Figure 4 legend colours at ' + width + ': ' + JSON.stringify(legendColors));
+    }
+    await page.screenshot({ path: join(outDir, 'v193-fullpage-main-' + width + '.png'), fullPage: true });
+    await page.close();
+    return info;
+  }
+  const full390 = await assertFullTornado(390);
+  const full768 = await assertFullTornado(768);
+  const full1024 = await assertFullTornado(1024);
+  results.push({ case: 'tornado-full-visible', ok: true, full390, full768, full1024 });
 }
 
 // 5) Layout at 390: menubar styles + charts, wind control above Figure 3
@@ -216,17 +453,17 @@ async function newPage(viewport) {
     document.getElementById('sys_energy_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-figure2-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure2-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-wind-above-fig3-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-wind-above-fig3-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-figure3-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure3-390.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_swing_chart').scrollIntoView({ block: 'start' });
   });
@@ -236,10 +473,10 @@ async function newPage(viewport) {
     return !!(n && n.style.display !== 'none' && n.clientWidth > 0);
   });
   if (!swingVisible) throw new Error('Expected Figure 4 swing chart to be visible at 390px');
-  await page.screenshot({ path: join(outDir, 'v192-figure4-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure4-390.png'), fullPage: false });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: join(outDir, 'v192-menubar-390.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-menubar-390.png'), fullPage: false });
 
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
@@ -279,7 +516,7 @@ async function newPage(viewport) {
     document.getElementById('wind_cap_control').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-wind-above-fig3-1024.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-wind-above-fig3-1024.png'), fullPage: false });
   await page.fill('#sys_wind_cap', '45');
   await page.waitForTimeout(500);
   const markers1024 = await page.evaluate(() => {
@@ -288,16 +525,33 @@ async function newPage(viewport) {
       const sh = gd && gd.layout && gd.layout.shapes && gd.layout.shapes[0];
       return sh ? Number(sh.x0) : null;
     }
-    return { cost: shapeX('sys_cost_chart'), swing: shapeX('sys_swing_chart'), wind: document.getElementById('sys_wind_cap').value };
+    const gd = document.getElementById('sys_tornado_chart');
+    const cats = (gd && gd.layout && gd.layout.yaxis && gd.layout.yaxis.categoryarray) || [];
+    const range = (gd && gd.layout && gd.layout.xaxis && gd.layout.xaxis.range) || null;
+    return {
+      cost: shapeX('sys_cost_chart'),
+      swing: shapeX('sys_swing_chart'),
+      wind: document.getElementById('sys_wind_cap').value,
+      tornadoTop: cats.length ? String(cats[cats.length - 1]) : '',
+      tornadoRange: range ? [Number(range[0]), Number(range[1])] : null
+    };
   });
   if (markers1024.wind !== '45' || markers1024.cost !== 45 || markers1024.swing !== 45) {
     throw new Error('Expected markers at 45 GW on 1024 layout: ' + JSON.stringify(markers1024));
   }
+  if (!/^P1\b/.test(String(markers1024.tornadoTop).replace(/<br>/g, ' '))) {
+    throw new Error('Expected P1 at top of Figure 3 at 1024: ' + markers1024.tornadoTop);
+  }
+  await page.evaluate(() => {
+    document.getElementById('sys_tornado_chart').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(outDir, 'v193-figure3-1024.png'), fullPage: false });
   await page.evaluate(() => {
     document.getElementById('sys_swing_chart').scrollIntoView({ block: 'start' });
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(outDir, 'v192-figure4-1024.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-figure4-1024.png'), fullPage: false });
   results.push({ case: 'layout-1024-figure4', ok: true, markers1024 });
   await page.close();
 }
@@ -307,7 +561,7 @@ async function newPage(viewport) {
   const page = await newPage({ width: 768, height: 1024 });
   await page.goto(base, { waitUntil: 'networkidle' });
   await waitForReady(page, { expectMismatch: false });
-  await page.screenshot({ path: join(outDir, 'v192-menubar-768.png'), fullPage: false });
+  await page.screenshot({ path: join(outDir, 'v193-menubar-768.png'), fullPage: false });
   const styles = await page.evaluate(() => {
     const run = document.getElementById('run_mc_btn');
     const tab = document.getElementById('tab_btn_main');
