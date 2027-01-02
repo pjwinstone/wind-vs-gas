@@ -10,11 +10,15 @@
   h1 { font-size: 1.3rem; margin: 0 0 4px; }
   h2 { font-size: 1.15rem; margin: 24px 0 8px; border-bottom: 2px solid #ddd; padding-bottom: 4px; }
   p.sub { margin: 0 0 16px; color: #555; font-size: .9rem; }
-  .wrap { display: grid; grid-template-columns: 350px 1fr; gap: 16px; margin-bottom: 32px; }
-  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  .wrap { display: grid; grid-template-columns: 460px 1fr; gap: 16px; margin-bottom: 32px; }
+  @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; } }
   fieldset { border: 1px solid #ddd; border-radius: 8px; margin: 0 0 12px; padding: 8px 12px; background: #fff; }
   legend { font-weight: 600; padding: 0 4px; }
   label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .85rem; margin: 5px 0; }
+  label.rng { display: grid; grid-template-columns: 1fr 62px 58px 58px; gap: 4px; align-items: center; }
+  label.rng input { width: 100%; }
+  .rng-head { display: grid; grid-template-columns: 1fr 62px 58px 58px; gap: 4px; font-size: .72rem; color: #666; margin: 2px 0 4px; }
+  .rng-head span:not(:first-child) { text-align: center; }
   input, select { width: 90px; padding: 3px 5px; font-size: .85rem; box-sizing: border-box; }
   #chart { background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 480px; }
   #summary { margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; }
@@ -68,13 +72,9 @@
     </fieldset>
 
     <fieldset><legend>System Parameters</legend>
-      <label>Average demand (GW) <input id="sys_avg_demand" type="number" step="0.1"></label>
-      <label>Average demand Min / Max (GW)
-        <div style="display: flex; gap: 4px;">
-          <input id="sys_avg_demand_min" type="number" step="0.1" style="width: 75px;">
-          <input id="sys_avg_demand_max" type="number" step="0.1" style="width: 75px;">
-        </div>
-      </label>
+      <div id="range_warnings" style="color: #e53e3e; font-size: 0.8rem; font-weight: bold; margin-bottom: 8px; display: none;"></div>
+      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
+      <label class="rng"><span>Average demand (GW)</span> <input id="sys_avg_demand" type="number" step="0.1"> <input id="sys_avg_demand_min" type="number" step="0.1" aria-label="Average demand min"> <input id="sys_avg_demand_max" type="number" step="0.1" aria-label="Average demand max"></label>
       <label>Gas backup capacity (GW) <input id="sys_gas_cap" type="number" step="1"></label>
       <p class="note" style="margin: 2px 0 6px;">Auto-sized per scenario when the switch is on, so this fixed value has no range.</p>
       <label style="justify-content: flex-start; gap: 10px;">
@@ -85,7 +85,7 @@
       <label>Installed wind capacity (GW) <input id="sys_wind_cap" type="number" step="1"></label>
       <p class="note" style="margin: 2px 0 6px;">This is the chart’s x-axis sweep point, so it has no range.</p>
       <label>Max wind capacity for chart (GW) <input id="sys_max_wind" type="number" step="5"></label>
-      <label>Demand growth (%) <input id="g_demand" type="number" step="1"></label>
+      <label class="rng"><span>Demand growth (%)</span> <input id="g_demand" type="number" step="1"> <input id="g_demand_min" type="number" step="1" aria-label="Demand growth min"> <input id="g_demand_max" type="number" step="1" aria-label="Demand growth max"></label>
     </fieldset>
 
     <fieldset><legend>Stochastic Simulation</legend>
@@ -138,187 +138,44 @@
 <div class="wrap">
   <div>
     <fieldset><legend>Finance</legend>
-      <label>Discount rate / WACC (%) <input id="wacc" type="number" step="0.1"></label>
-      <label>Value of lost load (£/MWh) <input id="voll" type="number" step="1000"></label>
+      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
+      <label class="rng"><span>Discount rate / WACC (%)</span> <input id="wacc" type="number" step="0.1"> <input id="wacc_min" type="number" step="0.1" aria-label="WACC min"> <input id="wacc_max" type="number" step="0.1" aria-label="WACC max"></label>
+      <label class="rng"><span>Value of lost load (£/MWh)</span> <input id="voll" type="number" step="1000"> <input id="voll_min" type="number" step="1000" aria-label="VoLL min"> <input id="voll_max" type="number" step="1000" aria-label="VoLL max"></label>
     </fieldset>
 
     <fieldset><legend>Wind</legend>
-      <label>Capital cost (£/kW) <input id="w_capex" type="number" step="10"></label>
-      <label>Lifetime (years) <input id="w_life" type="number" step="1"></label>
-      <label>Fixed O&amp;M (£/kW/yr) <input id="w_fom" type="number" step="1"></label>
-      <label>Variable O&amp;M (£/MWh) <input id="w_vom" type="number" step="0.5"></label>
+      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
+      <label class="rng"><span>Capital cost (£/kW)</span> <input id="w_capex" type="number" step="10"> <input id="w_capex_min" type="number" step="10" aria-label="Wind capex min"> <input id="w_capex_max" type="number" step="10" aria-label="Wind capex max"></label>
+      <label class="rng"><span>Lifetime (years)</span> <input id="w_life" type="number" step="1"> <input id="w_life_min" type="number" step="1" aria-label="Wind life min"> <input id="w_life_max" type="number" step="1" aria-label="Wind life max"></label>
+      <label class="rng"><span>Fixed O&amp;M (£/kW/yr)</span> <input id="w_fom" type="number" step="1"> <input id="w_fom_min" type="number" step="1" aria-label="Wind FOM min"> <input id="w_fom_max" type="number" step="1" aria-label="Wind FOM max"></label>
+      <label class="rng"><span>Variable O&amp;M (£/MWh)</span> <input id="w_vom" type="number" step="0.5"> <input id="w_vom_min" type="number" step="0.5" aria-label="Wind VOM min"> <input id="w_vom_max" type="number" step="0.5" aria-label="Wind VOM max"></label>
       <label>Typical capacity factor (%) <input id="w_cf" type="number" step="1"></label>
-      <label>Wind CF uplift (%) <input id="w_cf_uplift" type="number" step="1"></label>
+      <label class="rng"><span>Wind CF uplift (%)</span> <input id="w_cf_uplift" type="number" step="1"> <input id="w_cf_uplift_min" type="number" step="1" aria-label="CF uplift min"> <input id="w_cf_uplift_max" type="number" step="1" aria-label="CF uplift max"></label>
     </fieldset>
 
     <fieldset><legend>Gas (CCGT)</legend>
-      <label>Capital cost (£/kW) <input id="g_capex" type="number" step="10"></label>
-      <label>Lifetime (years) <input id="g_life" type="number" step="1"></label>
-      <label>Fixed O&amp;M (£/kW/yr) <input id="g_fom" type="number" step="1"></label>
-      <label>Variable O&amp;M (£/MWh) <input id="g_vom" type="number" step="0.5"></label>
-      <label>Efficiency, HHV-ish (%) <input id="g_eff" type="number" step="1"></label>
-      <label>Gas price (p/therm) <input id="g_price" type="number" step="1"></label>
-      <label>Carbon price (£/tCO₂) <input id="g_carbon" type="number" step="1"></label>
+      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
+      <label class="rng"><span>Capital cost (£/kW)</span> <input id="g_capex" type="number" step="10"> <input id="g_capex_min" type="number" step="10" aria-label="CCGT capex min"> <input id="g_capex_max" type="number" step="10" aria-label="CCGT capex max"></label>
+      <label class="rng"><span>Lifetime (years)</span> <input id="g_life" type="number" step="1"> <input id="g_life_min" type="number" step="1" aria-label="CCGT life min"> <input id="g_life_max" type="number" step="1" aria-label="CCGT life max"></label>
+      <label class="rng"><span>Fixed O&amp;M (£/kW/yr)</span> <input id="g_fom" type="number" step="1"> <input id="g_fom_min" type="number" step="1" aria-label="CCGT FOM min"> <input id="g_fom_max" type="number" step="1" aria-label="CCGT FOM max"></label>
+      <label class="rng"><span>Variable O&amp;M (£/MWh)</span> <input id="g_vom" type="number" step="0.5"> <input id="g_vom_min" type="number" step="0.5" aria-label="CCGT VOM min"> <input id="g_vom_max" type="number" step="0.5" aria-label="CCGT VOM max"></label>
+      <label class="rng"><span>Efficiency, HHV-ish (%)</span> <input id="g_eff" type="number" step="1"> <input id="g_eff_min" type="number" step="1" aria-label="CCGT efficiency min"> <input id="g_eff_max" type="number" step="1" aria-label="CCGT efficiency max"></label>
+      <label class="rng"><span>Gas price (p/therm)</span> <input id="g_price" type="number" step="1"> <input id="g_price_min" type="number" step="1" aria-label="Gas price min"> <input id="g_price_max" type="number" step="1" aria-label="Gas price max"></label>
+      <label class="rng"><span>Carbon price (£/tCO₂)</span> <input id="g_carbon" type="number" step="1"> <input id="g_carbon_min" type="number" step="1" aria-label="Carbon price min"> <input id="g_carbon_max" type="number" step="1" aria-label="Carbon price max"></label>
       <label>Emissions (tCO₂/MWh gas) <input id="g_ef" type="number" step="0.001"></label>
-      <label>Cycling cost, hourly (£/MW/start) <input id="g_start" type="number" step="1"></label>
-      <label>Cycling adder, histogram (£/MWh) <input id="g_cycle" type="number" step="0.5"></label>
+      <label class="rng"><span>Cycling cost, hourly (£/MW/start)</span> <input id="g_start" type="number" step="1"> <input id="g_start_min" type="number" step="1" aria-label="CCGT start min"> <input id="g_start_max" type="number" step="1" aria-label="CCGT start max"></label>
+      <label class="rng"><span>Cycling adder, histogram (£/MWh)</span> <input id="g_cycle" type="number" step="0.5"> <input id="g_cycle_min" type="number" step="0.5" aria-label="CCGT cycle min"> <input id="g_cycle_max" type="number" step="0.5" aria-label="CCGT cycle max"></label>
     </fieldset>
 
     <fieldset><legend>Gas (OCGT peaker)</legend>
-      <label>Capital cost (£/kW) <input id="o_capex" type="number" step="10"></label>
-      <label>Lifetime (years) <input id="o_life" type="number" step="1"></label>
-      <label>Fixed O&amp;M (£/kW/yr) <input id="o_fom" type="number" step="0.1"></label>
-      <label>Variable O&amp;M (£/MWh) <input id="o_vom" type="number" step="0.5"></label>
-      <label>Efficiency, HHV-ish (%) <input id="o_eff" type="number" step="1"></label>
+      <div class="rng-head"><span></span><span>Value</span><span>Min</span><span>Max</span></div>
+      <label class="rng"><span>Capital cost (£/kW)</span> <input id="o_capex" type="number" step="10"> <input id="o_capex_min" type="number" step="10" aria-label="OCGT capex min"> <input id="o_capex_max" type="number" step="10" aria-label="OCGT capex max"></label>
+      <label class="rng"><span>Lifetime (years)</span> <input id="o_life" type="number" step="1"> <input id="o_life_min" type="number" step="1" aria-label="OCGT life min"> <input id="o_life_max" type="number" step="1" aria-label="OCGT life max"></label>
+      <label class="rng"><span>Fixed O&amp;M (£/kW/yr)</span> <input id="o_fom" type="number" step="0.1"> <input id="o_fom_min" type="number" step="0.1" aria-label="OCGT FOM min"> <input id="o_fom_max" type="number" step="0.1" aria-label="OCGT FOM max"></label>
+      <label class="rng"><span>Variable O&amp;M (£/MWh)</span> <input id="o_vom" type="number" step="0.5"> <input id="o_vom_min" type="number" step="0.5" aria-label="OCGT VOM min"> <input id="o_vom_max" type="number" step="0.5" aria-label="OCGT VOM max"></label>
+      <label class="rng"><span>Efficiency, HHV-ish (%)</span> <input id="o_eff" type="number" step="1"> <input id="o_eff_min" type="number" step="1" aria-label="OCGT efficiency min"> <input id="o_eff_max" type="number" step="1" aria-label="OCGT efficiency max"></label>
+      <p class="note">Min and Max are the ±2σ points of the Monte Carlo normal draws. Draws are clipped only to physical limits, not back to Min/Max.</p>
     </fieldset>
-
-    <details id="uncertainty_details" style="margin: 0 0 12px; border: 1px solid #ddd; border-radius: 8px; background: #fff; padding: 8px 12px;">
-      <summary style="font-weight: 600; font-size: 0.85rem; cursor: pointer; user-select: none;">Uncertainty ranges (for MC)</summary>
-      <div style="margin-top: 8px;">
-        <div id="range_warnings" style="color: #e53e3e; font-size: 0.8rem; font-weight: bold; margin-bottom: 8px; display: none;"></div>
-        <div style="font-weight: bold; font-size: 0.8rem; margin-bottom: 4px; border-bottom: 1px solid #eee; color: #4a5568;">Finance Range (Placeholders)</div>
-        <label>WACC Min / Max (%)
-          <div style="display: flex; gap: 4px;">
-            <input id="wacc_min" type="number" step="0.1" style="width: 75px;">
-            <input id="wacc_max" type="number" step="0.1" style="width: 75px;">
-          </div>
-        </label>
-        <label>VoLL Min / Max (£/MWh)
-          <div style="display: flex; gap: 4px;">
-            <input id="voll_min" type="number" step="1000" style="width: 75px;">
-            <input id="voll_max" type="number" step="1000" style="width: 75px;">
-          </div>
-        </label>
-        
-        <div style="font-weight: bold; font-size: 0.8rem; margin-top: 8px; margin-bottom: 4px; border-bottom: 1px solid #eee; color: #4a5568;">Wind Ranges (Placeholders)</div>
-        <label>Capex Min / Max (£/kW)
-          <div style="display: flex; gap: 4px;">
-            <input id="w_capex_min" type="number" step="10" style="width: 75px;">
-            <input id="w_capex_max" type="number" step="10" style="width: 75px;">
-          </div>
-        </label>
-        <label>Lifetime Min / Max (yrs)
-          <div style="display: flex; gap: 4px;">
-            <input id="w_life_min" type="number" step="1" style="width: 75px;">
-            <input id="w_life_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Fixed O&amp;M Min / Max (£/kW/yr)
-          <div style="display: flex; gap: 4px;">
-            <input id="w_fom_min" type="number" step="1" style="width: 75px;">
-            <input id="w_fom_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Var O&amp;M Min / Max (£/MWh)
-          <div style="display: flex; gap: 4px;">
-            <input id="w_vom_min" type="number" step="0.5" style="width: 75px;">
-            <input id="w_vom_max" type="number" step="0.5" style="width: 75px;">
-          </div>
-        </label>
-        <label>CF Uplift Min / Max (%)
-          <div style="display: flex; gap: 4px;">
-            <input id="w_cf_uplift_min" type="number" step="1" style="width: 75px;">
-            <input id="w_cf_uplift_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-
-        <div style="font-weight: bold; font-size: 0.8rem; margin-top: 8px; margin-bottom: 4px; border-bottom: 1px solid #eee; color: #4a5568;">Gas CCGT Ranges (Placeholders)</div>
-        <label>Capex Min / Max (£/kW)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_capex_min" type="number" step="10" style="width: 75px;">
-            <input id="g_capex_max" type="number" step="10" style="width: 75px;">
-          </div>
-        </label>
-        <label>Lifetime Min / Max (yrs)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_life_min" type="number" step="1" style="width: 75px;">
-            <input id="g_life_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Fixed O&amp;M Min / Max (£/kW/yr)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_fom_min" type="number" step="1" style="width: 75px;">
-            <input id="g_fom_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Var O&amp;M Min / Max (£/MWh)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_vom_min" type="number" step="0.5" style="width: 75px;">
-            <input id="g_vom_max" type="number" step="0.5" style="width: 75px;">
-          </div>
-        </label>
-        <label>Eff. Min / Max (%)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_eff_min" type="number" step="1" style="width: 75px;">
-            <input id="g_eff_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Gas Price Min / Max (p/th)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_price_min" type="number" step="1" style="width: 75px;">
-            <input id="g_price_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Carbon Min / Max (£/t)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_carbon_min" type="number" step="1" style="width: 75px;">
-            <input id="g_carbon_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>CCGT start Min / Max (£/MW)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_start_min" type="number" step="1" style="width: 75px;">
-            <input id="g_start_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>CCGT cycle adder Min / Max (£/MWh)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_cycle_min" type="number" step="0.5" style="width: 75px;">
-            <input id="g_cycle_max" type="number" step="0.5" style="width: 75px;">
-          </div>
-        </label>
-
-        <div style="font-weight: bold; font-size: 0.8rem; margin-top: 8px; margin-bottom: 4px; border-bottom: 1px solid #eee; color: #4a5568;">Gas OCGT Ranges</div>
-        <label>Capex Min / Max (£/kW)
-          <div style="display: flex; gap: 4px;">
-            <input id="o_capex_min" type="number" step="10" style="width: 75px;">
-            <input id="o_capex_max" type="number" step="10" style="width: 75px;">
-          </div>
-        </label>
-        <label>Lifetime Min / Max (yrs)
-          <div style="display: flex; gap: 4px;">
-            <input id="o_life_min" type="number" step="1" style="width: 75px;">
-            <input id="o_life_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Fixed O&amp;M Min / Max (£/kW/yr)
-          <div style="display: flex; gap: 4px;">
-            <input id="o_fom_min" type="number" step="0.1" style="width: 75px;">
-            <input id="o_fom_max" type="number" step="0.1" style="width: 75px;">
-          </div>
-        </label>
-        <label>Var O&amp;M Min / Max (£/MWh)
-          <div style="display: flex; gap: 4px;">
-            <input id="o_vom_min" type="number" step="0.5" style="width: 75px;">
-            <input id="o_vom_max" type="number" step="0.5" style="width: 75px;">
-          </div>
-        </label>
-        <label>Eff. Min / Max (%)
-          <div style="display: flex; gap: 4px;">
-            <input id="o_eff_min" type="number" step="1" style="width: 75px;">
-            <input id="o_eff_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-
-        <div style="font-weight: bold; font-size: 0.8rem; margin-top: 8px; margin-bottom: 4px; border-bottom: 1px solid #eee; color: #4a5568;">System Ranges (Placeholders)</div>
-        <label>Demand Growth Min/Max (%)
-          <div style="display: flex; gap: 4px;">
-            <input id="g_demand_min" type="number" step="1" style="width: 75px;">
-            <input id="g_demand_max" type="number" step="1" style="width: 75px;">
-          </div>
-        </label>
-      </div>
-    </details>
 
     <fieldset><legend>Chart</legend>
       <label>Min utilisation (%) <input id="x_min" type="number" step="1"></label>
@@ -731,6 +588,24 @@ function drawUniform(rand, min, max) {
   return min + rand() * (max - min);
 }
 
+function clipPhysical(key, x) {
+  if (key === 'g_eff' || key === 'o_eff') return Math.min(100, Math.max(1, x));
+  if (key === 'w_life' || key === 'g_life' || key === 'o_life') return Math.max(1, x);
+  if (key === 'sys_avg_demand') return Math.max(0.1, x);
+  return Math.max(0, x);
+}
+
+function drawNormalRange(rand, min, max, key) {
+  if (min === max) return min;
+  const mean = (min + max) / 2;
+  const sigma = (max - min) / 4;
+  let u = 0, v = 0;
+  while (u === 0) u = rand();
+  while (v === 0) v = rand();
+  const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  return clipPhysical(key, mean + sigma * z);
+}
+
 function getPercentile(sortedArray, pct) {
   const n = sortedArray.length;
   if (n === 0) return 0;
@@ -914,31 +789,11 @@ function centralAssumptions(v) {
 }
 
 function drawAssumptions(rand, v) {
-  return {
-    wacc: drawUniform(rand, v.wacc_min, v.wacc_max),
-    voll: drawUniform(rand, v.voll_min, v.voll_max),
-    w_capex: drawUniform(rand, v.w_capex_min, v.w_capex_max),
-    w_life: drawUniform(rand, v.w_life_min, v.w_life_max),
-    w_fom: drawUniform(rand, v.w_fom_min, v.w_fom_max),
-    w_vom: drawUniform(rand, v.w_vom_min, v.w_vom_max),
-    w_cf_uplift: drawUniform(rand, v.w_cf_uplift_min, v.w_cf_uplift_max),
-    g_capex: drawUniform(rand, v.g_capex_min, v.g_capex_max),
-    g_life: drawUniform(rand, v.g_life_min, v.g_life_max),
-    g_fom: drawUniform(rand, v.g_fom_min, v.g_fom_max),
-    g_vom: drawUniform(rand, v.g_vom_min, v.g_vom_max),
-    g_eff: drawUniform(rand, v.g_eff_min, v.g_eff_max),
-    g_price: drawUniform(rand, v.g_price_min, v.g_price_max),
-    g_carbon: drawUniform(rand, v.g_carbon_min, v.g_carbon_max),
-    g_start: drawUniform(rand, v.g_start_min, v.g_start_max),
-    g_cycle: drawUniform(rand, v.g_cycle_min, v.g_cycle_max),
-    o_capex: drawUniform(rand, v.o_capex_min, v.o_capex_max),
-    o_life: drawUniform(rand, v.o_life_min, v.o_life_max),
-    o_fom: drawUniform(rand, v.o_fom_min, v.o_fom_max),
-    o_vom: drawUniform(rand, v.o_vom_min, v.o_vom_max),
-    o_eff: drawUniform(rand, v.o_eff_min, v.o_eff_max),
-    sys_avg_demand: drawUniform(rand, v.sys_avg_demand_min, v.sys_avg_demand_max),
-    g_demand: drawUniform(rand, v.g_demand_min, v.g_demand_max)
-  };
+  const out = {};
+  RANGE_PARAMS.forEach(p => {
+    out[p.key] = drawNormalRange(rand, v[p.key + '_min'], v[p.key + '_max'], p.key);
+  });
+  return out;
 }
 
 function buildYearPools() {
