@@ -32,10 +32,13 @@
   .hist-val { font-family: monospace; display: inline-block; width: 42px; text-align: right; font-weight: bold; color: #333; }
   .hist-charts-container { display: flex; gap: 8px; margin-bottom: 12px; }
   @media (max-width: 600px) { .hist-charts-container { flex-direction: column; } }
+  .version { margin: 0 0 8px; color: #666; font-size: .8rem; }
+  .version-footer { margin: 24px 0 8px; padding-top: 12px; border-top: 1px solid #ddd; color: #666; font-size: .8rem; }
 </style>
 </head>
 <body>
 <h1>Wind vs gas: power generation system analysis & levelised cost</h1>
+<p class="version" id="app_version_label"></p>
 <p class="sub">Explore power system costs over a year with variable wind and demand distributions, or perform a single point LCOE analysis. "Copy link" shares all assumptions via the URL.</p>
 <button onclick="window.open('https://github.com/pjwinstone/wind-vs-gas#readme', '_blank')" style="font-weight: bold; background: #2b6cb0; color: white; border: none; border-radius: 4px; padding: 6px 12px; margin-bottom: 12px;">How it works</button>
 
@@ -273,7 +276,19 @@
   </div>
 </div>
 
+<footer class="version-footer" id="app_version_footer"></footer>
+
 <script>
+const APP_VERSION = "1.6";
+const APP_VERSION_DATE = "2 Jan 2027";
+(function showAppVersion() {
+  const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
+  const nearTitle = document.getElementById('app_version_label');
+  const footer = document.getElementById('app_version_footer');
+  if (nearTitle) nearTitle.textContent = label;
+  if (footer) footer.textContent = label;
+})();
+
 const DEFAULTS = {
   wacc: 7, wacc_min: 5, wacc_max: 9,
   voll: 17000, voll_min: 6000, voll_max: 30000,
@@ -289,7 +304,7 @@ const DEFAULTS = {
   g_vom: 3, g_vom_min: 2, g_vom_max: 5,
   g_eff: 55, g_eff_min: 50, g_eff_max: 60,
   g_price: 90, g_price_min: 50, g_price_max: 150,
-  g_carbon: 50, g_carbon_min: 30, g_carbon_max: 100,
+  g_carbon: 0, g_carbon_min: 0, g_carbon_max: 0,
   g_ef: 0.184,
   x_min: 5, x_max: 95, y_max: 0,
   sys_avg_demand: 30,

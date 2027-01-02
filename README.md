@@ -1,5 +1,7 @@
 # Wind vs Gas: Power Generation System Analysis & Levelised Cost
 
+**Current version: 1.6 (2 Jan 2027).** See [Version History (Changelog)](#version-history-changelog). On every future change, bump `APP_VERSION` in `index.html` and add a matching changelog entry.
+
 This interactive, self-contained dashboard compares the generation costs of electricity in the United Kingdom under different wind and gas (Combined Cycle Gas Turbine, or CCGT) scenarios. It provides a single-point Levelised Cost of Electricity (LCOE) comparison as well as system-wide annual simulations. The system-wide models simulate the integration of variable wind generation and electricity demand across a full year, utilizing both a 144-state deterministic frequency distribution (histogram) model and a stochastic Monte Carlo simulation (default 1000 iterations) that can vary weather years and/or cost assumptions.
 
 The live application is hosted at [https://pjwinstone.github.io/wind-vs-gas/](https://pjwinstone.github.io/wind-vs-gas/). All inputs, historical years, and slider configurations are dynamically encoded into the URL hash, allowing users to save, share, and discuss exact scenarios.
@@ -29,6 +31,7 @@ The live application is hosted at [https://pjwinstone.github.io/wind-vs-gas/](ht
 8. [Design Decisions & Why](#8-design-decisions--why)
 9. [Worked Example (Using Default Parameters)](#9-worked-example-using-default-parameters)
 10. [How to Contribute](#10-how-to-contribute)
+11. [Version History (Changelog)](#version-history-changelog)
 
 ---
 
@@ -94,7 +97,7 @@ The following table details every input element in the dashboard's user interfac
 | **Variable O&M (Gas)** | `g_vom` | Gas (CCGT) | £/MWh | `3` | Non-fuel, non-carbon variable O&M costs incurred per MWh of gas electricity. |
 | **Efficiency, HHV-ish** | `g_eff` | Gas (CCGT) | % | `55` | The thermal conversion efficiency of the gas fleet (converting gas fuel heat energy into electricity). |
 | **Gas price** | `g_price` | Gas (CCGT) | p/therm | `90` | Wholesale fuel cost of natural gas per therm. |
-| **Carbon price** | `g_carbon` | Gas (CCGT) | £/tCO₂ | `50` | The carbon tax or emissions trading system price per tonne of CO₂ emitted. |
+| **Carbon price** | `g_carbon` | Gas (CCGT) | £/tCO₂ | `0` | The carbon tax or emissions trading system price per tonne of CO₂ emitted. Default `0` so carbon adds nothing unless you set a price. |
 | **Emissions** | `g_ef` | Gas (CCGT) | tCO₂/MWh_gas | `0.184` | Carbon intensity of natural gas, expressed in tonnes of CO₂ per MWh of thermal fuel input. |
 | **Min utilisation** | `x_min` | Chart | % | `5` | Left bound of the x-axis for the asset-level LCOE chart. |
 | **Max utilisation** | `x_max` | Chart | % | `95` | Right bound of the x-axis for the asset-level LCOE chart. |
@@ -123,7 +126,7 @@ The following table details every input element in the dashboard's user interfac
 | **Gas VOM Min / Max** | `g_vom_min`, `g_vom_max` | Uncertainty ranges | £/MWh | `2` / `5` | Placeholder MC range. |
 | **Gas efficiency Min / Max** | `g_eff_min`, `g_eff_max` | Uncertainty ranges | % | `50` / `60` | Placeholder MC range. |
 | **Gas price Min / Max** | `g_price_min`, `g_price_max` | Uncertainty ranges | p/therm | `50` / `150` | Placeholder MC range. |
-| **Carbon price Min / Max** | `g_carbon_min`, `g_carbon_max` | Uncertainty ranges | £/tCO₂ | `30` / `100` | Placeholder MC range. |
+| **Carbon price Min / Max** | `g_carbon_min`, `g_carbon_max` | Uncertainty ranges | £/tCO₂ | `0` / `0` | Default MC range is pinned at `0` (no carbon cost). Editable; Min may equal Max (tornado swing is then zero). |
 | **Wind CF Sliders** | `w_bin_0` to `w_bin_11` | Histogram Table | Relative | (various) | Sliders setting relative hours for 12 wind capacity factor bins (midpoints 3.75% to 86.25%). |
 | **Demand % Sliders** | `d_bin_0` to `d_bin_11` | Histogram Table | Relative | (various) | Sliders setting relative hours for 12 demand index bins (midpoints 63.75% to 146.25%). |
 | **Dataset Year** | `selected_year` | Load Historical UK Year | Year / Text | `2022` | Selects a historical year (2012–2025) to automatically populate the 24 sliders, or custom. |
@@ -362,7 +365,7 @@ Analyzes system economics as wind capacity scales from 0 to `sys_max_wind` GW:
 ### Asset-Level LCOE vs. Utilisation Chart
 Plots the levelised cost of electricity (p/kWh) against utilization factor (5% to 95%):
 - **Wind Curve (green line)**: Shows wind LCOE. Because wind has zero fuel/carbon costs, its LCOE is purely capital-driven and falls in a hyperbola `1/u` as utilization increases.
-- **Gas Curve (orange line)**: Shows gas LCOE. Even at low utilization, gas is bound by fuel, carbon, and variable O&M costs (the horizontal asymptote represents the running marginal cost of £75.56/MWh or 7.56p/kWh).
+- **Gas Curve (orange line)**: Shows gas LCOE. Even at low utilization, gas is bound by fuel, carbon, and variable O&M costs (with the default carbon price of `£0/t`, the horizontal asymptote is the running marginal cost of £58.84/MWh or 5.88p/kWh).
 - **Typical CF Marker**: A green circular marker at the designated typical capacity factor (`w_cf`), highlighting the cost under typical conditions.
 - **Breakeven Intersection**: Displays the capacity factor where wind and gas costs cross (with default parameters, this is `10.76%`). Below this capacity factor, gas is cheaper; above it, wind is cheaper.
 
@@ -524,13 +527,13 @@ This worked example details how the math is resolved under the dashboard's defau
   fuel = 30.7093 / 0.55 = 55.8351 £/MWh_electricity (or 5.58 p/kWh)
   ```
 - **Gas Carbon Running Cost**:
-  Emissions intensity = `0.184 tCO₂/MWh_gas`. Carbon price = `£50/tCO₂`.
+  Emissions intensity = `0.184 tCO₂/MWh_gas`. Carbon price = `£0/tCO₂` (default).
   ```
-  carbon = (0.184 * 50) / 0.55 = 16.7273 £/MWh_electricity (or 1.67 p/kWh)
+  carbon = (0.184 * 0) / 0.55 = 0 £/MWh_electricity (or 0.00 p/kWh)
   ```
 - **Total Gas Running Cost**:
   ```
-  Running_Gas = fuel + carbon + g_vom = 55.8351 + 16.7273 + 3 = 75.5623 £/MWh (or 7.56 p/kWh)
+  Running_Gas = fuel + carbon + g_vom = 55.8351 + 0 + 3 = 58.8351 £/MWh (or 5.88 p/kWh)
   ```
 
 ### 2. Asset-Level LCOE (Single Point)
@@ -541,49 +544,49 @@ This worked example details how the math is resolved under the dashboard's defau
   ```
 - **Gas LCOE at typical 30% capacity factor**:
   ```
-  LCOE_Gas = (800 * 0.085811 + 15) / (8.76 * 0.3) + 75.5623
-           = 83.649 / 2.628 + 75.5623 = 107.39 £/MWh (or 10.74 p/kWh)
+  LCOE_Gas = (800 * 0.085811 + 15) / (8.76 * 0.3) + 58.8351
+           = 83.649 / 2.628 + 58.8351 = 90.66 £/MWh (or 9.07 p/kWh)
   ```
 - **Breakeven Utilisation Point**:
   The utilisation rate where the LCOE of wind and gas intersect:
   ```
-  u = ((1400 * 0.085811 + 30) - (800 * 0.085811 + 15)) / (8.76 * (75.5623 - 5))
-    = (150.135 - 83.649) / (8.76 * 70.5623)
-    = 66.486 / 618.1257 = 0.10756 (or 10.76% capacity factor)
+  u = ((1400 * 0.085811 + 30) - (800 * 0.085811 + 15)) / (8.76 * (58.8351 - 5))
+    = (150.135 - 83.649) / (8.76 * 53.8351)
+    = 66.486 / 471.595 = 0.1410 (or 14.10% capacity factor)
   ```
 
 ### 3. Deterministic System Model (Year: 2022, Wind: 30 GW, Gas Backup: 45 GW, Average Demand: 28.51 GW)
 Loading the 2022 historical grid profile into the 144-state deterministic model (with the page's auto-applied average demand of 28.51 GW):
 - **Total System Demand**: `249.75 TWh`
-- **Wind Dispatched**: `92.08 TWh` (meeting `36.87%` of demand)
-- **Gas Generation**: `157.67 TWh` (meeting `63.13%` of demand)
+- **Wind Dispatched**: `92.36 TWh` (meeting `36.98%` of demand)
+- **Gas Generation**: `157.39 TWh` (meeting `63.02%` of demand)
 - **Curtailed Wind**: `0.24 TWh` (representing `0.26%` of total available wind energy)
-- **Gas Backup fleet Utilisation**: `40.00%`
-- **Overall levelised system cost**: `8.27 p/kWh`
-- **Optimal Wind Capacity**: `46 GW` (minimizing system cost to `8.05 p/kWh` under 2022 wind/demand profile)
-- **Peak Demand**: `41.78 GW`. (No warning is triggered because `sys_gas_cap (45 GW) > peak_demand (41.78 GW)`).
+- **Gas Backup fleet Utilisation**: `39.93%`
+- **Overall levelised system cost**: `7.20 p/kWh`
+- **Optimal Wind Capacity**: `35 GW` (minimizing system cost to `7.19 p/kWh` under 2022 wind/demand profile)
+- **Peak Demand**: `41.82 GW`. (No warning is triggered because `sys_gas_cap (45 GW) > peak_demand (41.82 GW)`).
 
 ### 4. Stochastic Monte Carlo Simulation (defaults on page, seed 42, Iterations 1000, Wind 30 GW)
-Numbers below were read from a headless run of the page after load (2022 histograms / 28.51 GW average demand, gas 45 GW) with placeholder Min/Max ranges.
+Numbers below were read from a headless run of the page after load (2022 histograms / 28.51 GW average demand, gas 45 GW) with the default Min/Max ranges (including carbon Min=Max=`0`).
 
 #### Vary = Both (200 weather years × assumption draws) — ~1.2 s
-- **P10 / Median / P90 / P99 / Worst-case Max**: `7.49` / `9.68` / `12.08` / `14.81` / `17.80` p/kWh
+- **P10 / Median / P90 / P99 / Worst-case Max**: `6.21` / `8.25` / `10.61` / `13.54` / `15.82` p/kWh
 - **Gas utilisation range**: `35.3% – 60.5%`
 - **Unserved energy**: median `24,748 MWh/yr` (`20` h/yr); worst case `984,792 MWh/yr` (`304` h/yr)
 - **Worst-case firm capacity needed**: `56.4 GW` (warning vs 45 GW gas)
 
 #### Vary = Weather only — ~0.2 s
-- **P10 / Median / P90 / P99 / Worst-case Max**: `8.25` / `8.38` / `8.54` / `8.65` / `8.69` p/kWh
+- **P10 / Median / P90 / P99 / Worst-case Max**: `7.20` / `7.30` / `7.42` / `7.50` / `7.53` p/kWh
 - **Unserved energy**: median and worst case `0` (central demand growth / CF uplift are 0; gas covers residuals)
 - **Worst-case firm capacity needed**: `44.5 GW`
 
-#### Vary = Assumptions only — ~1.0 s
-- **P10 / Median / P90 / P99 / Worst-case Max**: `7.33` / `9.23` / `11.16` / `12.66` / `13.43` p/kWh
+#### Vary = Assumptions only — ~1.2 s
+- **P10 / Median / P90 / P99 / Worst-case Max**: `6.02` / `7.80` / `9.64` / `10.70` / `12.09` p/kWh
 - **Unserved energy**: median `5,308 MWh/yr` (`6` h/yr); worst case `317,614 MWh/yr` (`121` h/yr)
 - **Worst-case firm capacity needed**: `53.5 GW`
 
-#### Tornado (2022 hourly at 30 GW; central base ≈ 8.27 p/kWh)
-Top three drivers by swing: **Demand growth** (`4.66` p/kWh), **Gas price** (`3.91` p/kWh), **Carbon price** (`1.48` p/kWh). The tornado is a local sensitivity view; planning still quotes the MC worst-case max.
+#### Tornado (2022 hourly at 30 GW; central base ≈ 7.21 p/kWh)
+Top three drivers by swing: **Demand growth** (`4.52` p/kWh), **Gas price** (`3.91` p/kWh), **WACC** (`0.97` p/kWh). Carbon price swing is `0.00` p/kWh with the default Min=Max=`0`. The tornado is a local sensitivity view; planning still quotes the MC worst-case max.
 
 ---
 
@@ -604,4 +607,40 @@ If you would like to improve the model or change its assumptions:
    - Edit the pipeline script in `scripts/build_data.py`.
    - Run the script with `python3 scripts/build_data.py` to regenerate `data/uk_data.json`.
 6. Test your changes locally by opening `index.html` in any web browser and checking the browser's developer console for errors. Optional headless check: `npx playwright install chromium && node scripts/headless_mc_test.mjs` (requires a one-off Playwright install).
-7. Commit your changes with descriptive commit messages, push them to your fork, and submit a Pull Request (PR) against the `main` branch.
+7. Bump `APP_VERSION` in `index.html` and add a newest-first entry under [Version History (Changelog)](#version-history-changelog) describing what changed.
+8. Commit your changes with descriptive commit messages, push them to your fork, and submit a Pull Request (PR) against the `main` branch.
+
+---
+
+## Version History (Changelog)
+
+### Version 1.6 (2 Jan 2027)
+- Added a visible app version near the page title and in a small footer (`APP_VERSION = "1.6"`).
+- Documented version history in this README and required a version/changelog update on every future change.
+- Set the default carbon price to `£0/tCO₂` with stochastic Min/Max both `0`, so carbon adds nothing unless edited (Min=Max remains valid; carbon tornado swing is zero).
+
+### Version 1.5 (2 Jan 2027) — PR #6
+- Added uniform Min/Max uncertainty ranges on all cost and finance assumptions, with Vary modes (Weather only / Assumptions only / Both).
+- Raised the default Monte Carlo run to 1000 iterations and reported P99 plus the sample worst-case maximum everywhere.
+- Added Value of Lost Load (VoLL) with unserved-energy reporting, a selected-year tornado chart, wind CF uplift, and winter-weighted demand growth.
+
+### Version 1.4 (1 Jan 2027) — PR #5
+- Rewrote the README into a full operational guide and added a **How it works** button on the dashboard.
+- Switched the Monte Carlo weather model to an all-years seasonal block bootstrap.
+- Normalised each historical week's demand by its source-year average before stitching synthetic years.
+
+### Version 1.3 (1 Jan 2027) — PR #4
+- Loaded real UK hourly wind and demand data for 2012–2025 into the dashboard.
+- Added a seeded stochastic Monte Carlo simulation alongside the deterministic system charts.
+
+### Version 1.2 (1 Jan 2027) — PR #3
+- Added the System over a Year histogram model with wind and demand sliders.
+- Introduced the 144-state joint-probability dispatch view and system cost vs wind capacity chart.
+
+### Version 1.1 (1 Jan 2027) — PR #2
+- Converted all cost displays from £/MWh to pence per kWh (p/kWh).
+- Disabled chart zoom/pan so touch and hover reliably show x/y values.
+
+### Version 1.0 (1 Jan 2027) — PR #1
+- Shipped the initial interactive wind vs gas LCOE chart.
+- Added the first README covering purpose, inputs, method, and link sharing.
