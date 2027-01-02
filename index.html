@@ -68,14 +68,22 @@
     </fieldset>
 
     <fieldset><legend>System Parameters</legend>
-      <label>Average demand (GW) <input id="sys_avg_demand" type="number" step="1"></label>
+      <label>Average demand (GW) <input id="sys_avg_demand" type="number" step="0.1"></label>
+      <label>Average demand Min / Max (GW)
+        <div style="display: flex; gap: 4px;">
+          <input id="sys_avg_demand_min" type="number" step="0.1" style="width: 75px;">
+          <input id="sys_avg_demand_max" type="number" step="0.1" style="width: 75px;">
+        </div>
+      </label>
       <label>Gas backup capacity (GW) <input id="sys_gas_cap" type="number" step="1"></label>
+      <p class="note" style="margin: 2px 0 6px;">Auto-sized per scenario when the switch is on, so this fixed value has no range.</p>
       <label style="justify-content: flex-start; gap: 10px;">
         <span style="flex: 1;">Auto-size gas backup to reliability standard</span>
         <input id="auto_gas" type="checkbox" style="width: auto; margin: 0;">
       </label>
       <label>Reliability standard (hours/yr) <input id="reliability_hours" type="number" step="0.1" min="0"></label>
       <label>Installed wind capacity (GW) <input id="sys_wind_cap" type="number" step="1"></label>
+      <p class="note" style="margin: 2px 0 6px;">This is the chart’s x-axis sweep point, so it has no range.</p>
       <label>Max wind capacity for chart (GW) <input id="sys_max_wind" type="number" step="5"></label>
       <label>Demand growth (%) <input id="g_demand" type="number" step="1"></label>
     </fieldset>
@@ -121,7 +129,7 @@
     <div id="sys_tornado_chart" style="background: #fff; border: 1px solid #ddd; border-radius: 8px; min-height: 380px; margin-bottom: 12px; display: none;"></div>
     <div id="sys_summary" style="margin-top: 12px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 14px; font-size: .9rem; line-height: 1.5;"></div>
     <div class="note">
-      <b>System over a Year Caveats.</b> Wind output and demand are treated as mathematically independent distributions in this simplified analysis (in reality, UK winter is both windier and has higher demand, which creates correlations). The histogram model ignores chronological order, meaning it cannot model the duration of calm spells, and no energy storage is represented. By default, gas backup is auto-sized to the reliability standard (3 hours/year LOLE); turn the switch off to use a fixed capacity. All default cost values are illustrative placeholders, not sourced historical figures.
+      <b>System over a Year Caveats.</b> Wind output and demand are treated as mathematically independent distributions in this simplified analysis (in reality, UK winter is both windier and has higher demand, which creates correlations). The histogram model ignores chronological order, meaning it cannot model the duration of calm spells, and no energy storage is represented. By default, gas backup is auto-sized to the reliability standard (3 hours/year LOLE) and split between CCGT and OCGT by a screening curve; turn the switch off to use a fixed total capacity. CCGT defaults remain illustrative placeholders; OCGT defaults follow DESNZ Electricity Generation Costs 2023 where sourced.
     </div>
   </div>
 </div>
@@ -152,6 +160,16 @@
       <label>Gas price (p/therm) <input id="g_price" type="number" step="1"></label>
       <label>Carbon price (£/tCO₂) <input id="g_carbon" type="number" step="1"></label>
       <label>Emissions (tCO₂/MWh gas) <input id="g_ef" type="number" step="0.001"></label>
+      <label>Cycling cost, hourly (£/MW/start) <input id="g_start" type="number" step="1"></label>
+      <label>Cycling adder, histogram (£/MWh) <input id="g_cycle" type="number" step="0.5"></label>
+    </fieldset>
+
+    <fieldset><legend>Gas (OCGT peaker)</legend>
+      <label>Capital cost (£/kW) <input id="o_capex" type="number" step="10"></label>
+      <label>Lifetime (years) <input id="o_life" type="number" step="1"></label>
+      <label>Fixed O&amp;M (£/kW/yr) <input id="o_fom" type="number" step="0.1"></label>
+      <label>Variable O&amp;M (£/MWh) <input id="o_vom" type="number" step="0.5"></label>
+      <label>Efficiency, HHV-ish (%) <input id="o_eff" type="number" step="1"></label>
     </fieldset>
 
     <details id="uncertainty_details" style="margin: 0 0 12px; border: 1px solid #ddd; border-radius: 8px; background: #fff; padding: 8px 12px;">
@@ -247,6 +265,50 @@
             <input id="g_carbon_max" type="number" step="1" style="width: 75px;">
           </div>
         </label>
+        <label>CCGT start Min / Max (£/MW)
+          <div style="display: flex; gap: 4px;">
+            <input id="g_start_min" type="number" step="1" style="width: 75px;">
+            <input id="g_start_max" type="number" step="1" style="width: 75px;">
+          </div>
+        </label>
+        <label>CCGT cycle adder Min / Max (£/MWh)
+          <div style="display: flex; gap: 4px;">
+            <input id="g_cycle_min" type="number" step="0.5" style="width: 75px;">
+            <input id="g_cycle_max" type="number" step="0.5" style="width: 75px;">
+          </div>
+        </label>
+
+        <div style="font-weight: bold; font-size: 0.8rem; margin-top: 8px; margin-bottom: 4px; border-bottom: 1px solid #eee; color: #4a5568;">Gas OCGT Ranges</div>
+        <label>Capex Min / Max (£/kW)
+          <div style="display: flex; gap: 4px;">
+            <input id="o_capex_min" type="number" step="10" style="width: 75px;">
+            <input id="o_capex_max" type="number" step="10" style="width: 75px;">
+          </div>
+        </label>
+        <label>Lifetime Min / Max (yrs)
+          <div style="display: flex; gap: 4px;">
+            <input id="o_life_min" type="number" step="1" style="width: 75px;">
+            <input id="o_life_max" type="number" step="1" style="width: 75px;">
+          </div>
+        </label>
+        <label>Fixed O&amp;M Min / Max (£/kW/yr)
+          <div style="display: flex; gap: 4px;">
+            <input id="o_fom_min" type="number" step="0.1" style="width: 75px;">
+            <input id="o_fom_max" type="number" step="0.1" style="width: 75px;">
+          </div>
+        </label>
+        <label>Var O&amp;M Min / Max (£/MWh)
+          <div style="display: flex; gap: 4px;">
+            <input id="o_vom_min" type="number" step="0.5" style="width: 75px;">
+            <input id="o_vom_max" type="number" step="0.5" style="width: 75px;">
+          </div>
+        </label>
+        <label>Eff. Min / Max (%)
+          <div style="display: flex; gap: 4px;">
+            <input id="o_eff_min" type="number" step="1" style="width: 75px;">
+            <input id="o_eff_max" type="number" step="1" style="width: 75px;">
+          </div>
+        </label>
 
         <div style="font-weight: bold; font-size: 0.8rem; margin-top: 8px; margin-bottom: 4px; border-bottom: 1px solid #eee; color: #4a5568;">System Ranges (Placeholders)</div>
         <label>Demand Growth Min/Max (%)
@@ -275,7 +337,7 @@
       <b>Method.</b> Shown in pence per kWh (£/MWh ÷ 10). Cost per MWh = (capital cost × capital recovery factor + fixed O&amp;M) ÷ (8.76 × utilisation) + variable O&amp;M + fuel + carbon.
       Capital recovery factor = r(1+r)<sup>n</sup> ÷ ((1+r)<sup>n</sup> − 1). 1 therm = 29.3071 kWh.
       Gas fuel cost per MWh of electricity = gas £/MWh ÷ efficiency; carbon = emissions factor × carbon price ÷ efficiency.<br>
-      <b>Default numbers are example placeholders, not sourced figures.</b> Replace them with the numbers you both agree on.
+      <b>Wind and CCGT cost numbers remain illustrative placeholders.</b> OCGT defaults follow DESNZ Electricity Generation Costs 2023 where sourced; see the README. Replace them with the numbers you both agree on.
       This ignores system costs (backup, balancing, grid), curtailment, decommissioning, taxes and subsidies. It is the cost of generating the electricity, not a retail price: a household bill also adds network charges, supplier costs, policy levies and 5% VAT.
     </div>
   </div>
@@ -284,7 +346,7 @@
 <footer class="version-footer" id="app_version_footer"></footer>
 
 <script>
-const APP_VERSION = "1.7";
+const APP_VERSION = "1.8";
 const APP_VERSION_DATE = "2 Jan 2027";
 (function showAppVersion() {
   const label = `Version ${APP_VERSION} (${APP_VERSION_DATE})`;
@@ -311,8 +373,15 @@ const DEFAULTS = {
   g_price: 90, g_price_min: 50, g_price_max: 150,
   g_carbon: 0, g_carbon_min: 0, g_carbon_max: 0,
   g_ef: 0.184,
+  g_start: 55, g_start_min: 32, g_start_max: 93,
+  g_cycle: 4, g_cycle_min: 0, g_cycle_max: 15,
+  o_capex: 500, o_capex_min: 300, o_capex_max: 800,
+  o_life: 25, o_life_min: 20, o_life_max: 30,
+  o_fom: 7.3, o_fom_min: 5, o_fom_max: 12,
+  o_vom: 1, o_vom_min: 0.5, o_vom_max: 3,
+  o_eff: 34, o_eff_min: 30, o_eff_max: 40,
   x_min: 5, x_max: 95, y_max: 0,
-  sys_avg_demand: 30,
+  sys_avg_demand: 30, sys_avg_demand_min: 26, sys_avg_demand_max: 31,
   sys_gas_cap: 45,
   auto_gas: 1,
   reliability_hours: 3,
@@ -482,16 +551,17 @@ function sizeGasHistogram(W, w_norm, d_norm, D_levels, windCFs, standardHoursPer
   return sizeGasFromWeightedResiduals(pairs, standardHoursPerYear);
 }
 
-function sizeGasHourly(cf, dem, W, upliftPct, growthPct, avgDemand, shape, standardHoursPerYear) {
+function sizeGasHourly(cf, dem, W, upliftPct, growthPct, avgDemand, shape, standardHoursPerYear, demScale) {
   const n = cf.length;
   if (!n) return 0;
   const uplift = 1 + upliftPct / 100;
   const g = growthPct / 100;
+  const scale = demScale == null ? 1 : demScale;
   const residuals = new Float64Array(n);
   for (let h = 0; h < n; h++) {
     let c = cf[h] * uplift;
     if (c > 1) c = 1;
-    const d = dem[h] + g * avgDemand * shape[h];
+    const d = dem[h] * scale + g * avgDemand * shape[h];
     const wind_gen = W * c;
     const used = wind_gen < d ? wind_gen : d;
     residuals[h] = d - used;
@@ -505,13 +575,94 @@ function sizeGasHourly(cf, dem, W, upliftPct, growthPct, avgDemand, shape, stand
 
 function impliedVollGBP(a, reliabilityHours) {
   if (!(reliabilityHours > 0)) return 0;
-  const annualPerKw = a.g_capex * crf(a.wacc, a.g_life) + a.g_fom; // £/kW/yr
+  const annualPerKw = a.o_capex * crf(a.wacc, a.o_life) + a.o_fom; // OCGT is the marginal backup plant
   return annualPerKw * 1000 / reliabilityHours; // £/MWh
 }
 
+function fuelCarbonFromEff(g_price, g_eff, g_ef, g_carbon) {
+  const gasMWh = g_price / 100 / THERM_MWH;
+  const eff = Math.max(1e-9, g_eff / 100);
+  return { fuel: gasMWh / eff, carbon: g_ef * g_carbon / eff };
+}
+
+function screeningCrossover(a, g_ef) {
+  const ccgt = fuelCarbonFromEff(a.g_price, a.g_eff, g_ef, a.g_carbon);
+  const ocgt = fuelCarbonFromEff(a.g_price, a.o_eff, g_ef, a.g_carbon);
+  const F_ccgt = a.g_capex * crf(a.wacc, a.g_life) + a.g_fom; // £/kW/yr
+  const F_ocgt = a.o_capex * crf(a.wacc, a.o_life) + a.o_fom;
+  const R_ccgt = a.g_vom + ccgt.fuel + ccgt.carbon + (a.g_cycle || 0);
+  const R_ocgt = a.o_vom + ocgt.fuel + ocgt.carbon;
+  const dF = F_ccgt - F_ocgt;
+  const dR = R_ocgt - R_ccgt;
+  if (F_ocgt <= F_ccgt && R_ocgt <= R_ccgt) return { hours: 0, pct: 0, mode: 'all_ocgt', F_ccgt, F_ocgt, R_ccgt, R_ocgt };
+  if (F_ccgt <= F_ocgt && R_ccgt <= R_ocgt) return { hours: 8760, pct: 100, mode: 'all_ccgt', F_ccgt, F_ocgt, R_ccgt, R_ocgt };
+  if (!(dR > 0) || !(dF > 0)) {
+    // Unusual mixed case: pick the cheaper all-in technology at mid utilisation
+    return (F_ocgt + R_ocgt * 4.38) < (F_ccgt + R_ccgt * 4.38)
+      ? { hours: 0, pct: 0, mode: 'all_ocgt', F_ccgt, F_ocgt, R_ccgt, R_ocgt }
+      : { hours: 8760, pct: 100, mode: 'all_ccgt', F_ccgt, F_ocgt, R_ccgt, R_ocgt };
+  }
+  const hours = dF * 1000 / dR; // £/kW/yr and £/MWh → hours
+  return { hours, pct: hours / 8760 * 100, mode: 'split', F_ccgt, F_ocgt, R_ccgt, R_ocgt };
+}
+
+function ccgtCapFromWeightedPairs(pairs, crossoverHours, totalCap) {
+  if (!(totalCap > 0)) return 0;
+  if (!(crossoverHours > 0)) return 0; // all OCGT
+  if (crossoverHours >= 8760) return totalCap; // all CCGT
+  const sorted = pairs.slice().sort((a, b) => b.residual - a.residual);
+  let cum = 0;
+  let level = 0;
+  for (let i = 0; i < sorted.length; i++) {
+    level = Math.max(0, sorted[i].residual);
+    cum += sorted[i].hours;
+    if (cum >= crossoverHours) break;
+  }
+  return Math.min(totalCap, level);
+}
+
+function ccgtCapFromHourlyResiduals(residualsAsc, crossoverHours, totalCap) {
+  const n = residualsAsc.length;
+  if (!(totalCap > 0) || !n) return 0;
+  if (!(crossoverHours > 0)) return 0;
+  if (crossoverHours >= 8760) return totalCap;
+  const hoursSample = Math.max(1, Math.round(crossoverHours * n / 8760));
+  const idx = Math.max(0, n - hoursSample);
+  return Math.min(totalCap, Math.max(0, residualsAsc[idx]));
+}
+
+function splitBackupCapacities(totalCap, crossover, residualSource) {
+  let ccgtCap;
+  if (crossover.mode === 'all_ocgt') ccgtCap = 0;
+  else if (crossover.mode === 'all_ccgt') ccgtCap = totalCap;
+  else if (residualSource.pairs) ccgtCap = ccgtCapFromWeightedPairs(residualSource.pairs, crossover.hours, totalCap);
+  else ccgtCap = ccgtCapFromHourlyResiduals(residualSource.residualsAsc, crossover.hours, totalCap);
+  return { ccgtCap, ocgtCap: Math.max(0, totalCap - ccgtCap) };
+}
+
+function histogramResidualPairs(W, w_norm, d_norm, D_levels, windCFs) {
+  const pairs = [];
+  for (let i = 0; i < 12; i++) {
+    const CF_i = windCFs[i];
+    for (let j = 0; j < 12; j++) {
+      const hours = w_norm[i] * d_norm[j] * 8760;
+      const D = D_levels[j];
+      const U = Math.min(W * CF_i, D);
+      pairs.push({ residual: D - U, hours });
+    }
+  }
+  return pairs;
+}
+
 function runSystemModel(W, avgDemand, gasCap, w_norm, d_norm, D_levels, fuel, carbon, v, windCFs) {
-  let E_D = 0, E_U = 0, E_C = 0, E_G = 0, E_Unserved = 0;
+  let E_D = 0, E_U = 0, E_C = 0, E_CCGT = 0, E_OCGT = 0, E_Unserved = 0;
   const cfs = windCFs || WIND_MIDPOINTS.map(m => Math.min(1, (m / 100) * (1 + (v.w_cf_uplift || 0) / 100)));
+  const pairs = histogramResidualPairs(W, w_norm, d_norm, D_levels, cfs);
+  const a = Object.assign({}, v);
+  const crossover = screeningCrossover(a, v.g_ef);
+  const split = splitBackupCapacities(gasCap, crossover, { pairs });
+  const ocgtFC = fuelCarbonFromEff(v.g_price, v.o_eff, v.g_ef, v.g_carbon);
+
   for (let i = 0; i < 12; i++) {
     const CF_i = cfs[i];
     const w_prob = w_norm[i];
@@ -525,33 +676,40 @@ function runSystemModel(W, avgDemand, gasCap, w_norm, d_norm, D_levels, fuel, ca
       const U = Math.min(A, D);
       const C = A - U;
       const residual = D - U;
-      const G = Math.min(residual, gasCap);
-      const unserved = residual - G;
+      const ccgt = Math.min(residual, split.ccgtCap);
+      const ocgt = Math.min(Math.max(0, residual - ccgt), split.ocgtCap);
+      const unserved = residual - ccgt - ocgt;
       
       E_D += D * hours * 1000;
       E_U += U * hours * 1000;
       E_C += C * hours * 1000;
-      E_G += G * hours * 1000;
+      E_CCGT += ccgt * hours * 1000;
+      E_OCGT += ocgt * hours * 1000;
       E_Unserved += unserved * hours * 1000;
     }
   }
-  
+
+  const E_G = E_CCGT + E_OCGT;
   const gasUtil = gasCap > 0 ? E_G / (gasCap * 8760 * 1000) : 0;
   
   const CRF_w = crf(v.wacc, v.w_life);
   const CRF_g = crf(v.wacc, v.g_life);
+  const CRF_o = crf(v.wacc, v.o_life);
   
   const annualCost = W * 1e6 * (v.w_capex * CRF_w + v.w_fom) + 
                      v.w_vom * E_U + 
-                     gasCap * 1e6 * (v.g_capex * CRF_g + v.g_fom) + 
-                     (v.g_vom + fuel + carbon) * E_G +
+                     split.ccgtCap * 1e6 * (v.g_capex * CRF_g + v.g_fom) +
+                     split.ocgtCap * 1e6 * (v.o_capex * CRF_o + v.o_fom) +
+                     (v.g_vom + fuel + carbon + (v.g_cycle || 0)) * E_CCGT +
+                     (v.o_vom + ocgtFC.fuel + ocgtFC.carbon) * E_OCGT +
                      (v.voll || 0) * E_Unserved;
                      
   const systemCost = E_D > 0 ? annualCost / E_D / 10 : 0;
   
   return {
-    E_D, E_U, E_C, E_G, E_Unserved,
-    gasCap,
+    E_D, E_U, E_C, E_G, E_CCGT, E_OCGT, E_Unserved,
+    gasCap, ccgtCap: split.ccgtCap, ocgtCap: split.ocgtCap,
+    crossoverHours: crossover.hours, crossoverPct: crossover.pct, crossoverMode: crossover.mode,
     gasUtil,
     systemCost,
     windShare: E_D > 0 ? (E_U / E_D) * 100 : 0,
@@ -596,6 +754,14 @@ const RANGE_PARAMS = [
   { key: 'g_eff', label: 'Gas efficiency' },
   { key: 'g_price', label: 'Gas price' },
   { key: 'g_carbon', label: 'Carbon price' },
+  { key: 'g_start', label: 'CCGT start cost' },
+  { key: 'g_cycle', label: 'CCGT cycle adder' },
+  { key: 'o_capex', label: 'OCGT capex' },
+  { key: 'o_life', label: 'OCGT lifetime' },
+  { key: 'o_fom', label: 'OCGT FOM' },
+  { key: 'o_vom', label: 'OCGT VOM' },
+  { key: 'o_eff', label: 'OCGT efficiency' },
+  { key: 'sys_avg_demand', label: 'Average demand' },
   { key: 'g_demand', label: 'Demand growth' }
 ];
 
@@ -641,24 +807,47 @@ function validateRanges(v) {
   return warnings;
 }
 
-function dispatchHourly(cf, dem, W, gasCap, upliftPct, growthPct, avgDemand, shape) {
+function dispatchHourly(cf, dem, W, gasCap, upliftPct, growthPct, avgDemand, shape, a, g_ef, demScale) {
   const n = cf.length;
   const uplift = 1 + upliftPct / 100;
   const g = growthPct / 100;
-  let wind_used_sum = 0, wind_gen_sum = 0, gas_sum = 0, dem_sum = 0;
-  let unserved_sum = 0, unserved_hours = 0, max_residual = 0;
+  const scale = demScale == null ? 1 : demScale;
+  const residuals = new Float64Array(n);
   for (let h = 0; h < n; h++) {
     let c = cf[h] * uplift;
     if (c > 1) c = 1;
-    const d = dem[h] + g * avgDemand * shape[h];
+    const d = dem[h] * scale + g * avgDemand * shape[h];
     const wind_gen = W * c;
     const used = wind_gen < d ? wind_gen : d;
-    const residual = d - used;
-    const gas = residual < gasCap ? residual : gasCap;
-    const unserved = residual - gas;
+    residuals[h] = d - used;
+  }
+  const residualsAsc = Float64Array.from(residuals).sort();
+  const crossover = screeningCrossover(a, g_ef);
+  const split = splitBackupCapacities(gasCap, crossover, { residualsAsc });
+
+  let wind_used_sum = 0, wind_gen_sum = 0, gas_sum = 0, dem_sum = 0;
+  let ccgt_sum = 0, ocgt_sum = 0, ccgt_starts = 0;
+  let unserved_sum = 0, unserved_hours = 0, max_residual = 0;
+  let prevCcgtOn = false;
+  for (let h = 0; h < n; h++) {
+    let c = cf[h] * uplift;
+    if (c > 1) c = 1;
+    const d = dem[h] * scale + g * avgDemand * shape[h];
+    const wind_gen = W * c;
+    const used = wind_gen < d ? wind_gen : d;
+    const residual = residuals[h];
+    const ccgt = residual < split.ccgtCap ? residual : split.ccgtCap;
+    const ocgtNeed = residual - ccgt;
+    const ocgt = ocgtNeed < split.ocgtCap ? ocgtNeed : split.ocgtCap;
+    const unserved = residual - ccgt - ocgt;
+    const ccgtOn = ccgt > 1e-12;
+    if (ccgtOn && !prevCcgtOn) ccgt_starts += 1;
+    prevCcgtOn = ccgtOn;
     wind_gen_sum += wind_gen;
     wind_used_sum += used;
-    gas_sum += gas;
+    ccgt_sum += ccgt;
+    ocgt_sum += ocgt;
+    gas_sum += ccgt + ocgt;
     dem_sum += d;
     unserved_sum += unserved;
     if (unserved > 1e-12) unserved_hours += 1;
@@ -666,33 +855,46 @@ function dispatchHourly(cf, dem, W, gasCap, upliftPct, growthPct, avgDemand, sha
   }
   return {
     wind_used_sum, wind_gen_sum, gas_sum, dem_sum,
+    ccgt_sum, ocgt_sum, ccgt_starts,
     unserved_sum, unserved_hours, max_residual, nHours: n,
-    gasCap
+    gasCap, ccgtCap: split.ccgtCap, ocgtCap: split.ocgtCap,
+    crossoverHours: crossover.hours, crossoverPct: crossover.pct
   };
 }
 
+function scenarioAvgDemand(v, a) {
+  const avg = (a && a.sys_avg_demand > 0) ? a.sys_avg_demand : v.sys_avg_demand;
+  const scale = v.sys_avg_demand > 0 ? avg / v.sys_avg_demand : 1;
+  return { avg, scale };
+}
+
 function dispatchHourlyForScenario(cf, dem, W, v, a, shape) {
+  const { avg, scale } = scenarioAvgDemand(v, a);
   const gasCap = v.auto_gas
-    ? sizeGasHourly(cf, dem, W, a.w_cf_uplift, a.g_demand, v.sys_avg_demand, shape, v.reliability_hours)
+    ? sizeGasHourly(cf, dem, W, a.w_cf_uplift, a.g_demand, avg, shape, v.reliability_hours, scale)
     : v.sys_gas_cap;
-  return dispatchHourly(cf, dem, W, gasCap, a.w_cf_uplift, a.g_demand, v.sys_avg_demand, shape);
+  return dispatchHourly(cf, dem, W, gasCap, a.w_cf_uplift, a.g_demand, avg, shape, a, v.g_ef, scale);
 }
 
 function systemCostFromDispatch(disp, W, gasCap, a, g_ef) {
-  const gasMWh = a.g_price / 100 / THERM_MWH;
-  const eff = a.g_eff / 100;
-  const fuel = gasMWh / eff;
-  const carbon = g_ef * a.g_carbon / eff;
+  const ccgt = fuelCarbonFromEff(a.g_price, a.g_eff, g_ef, a.g_carbon);
+  const ocgt = fuelCarbonFromEff(a.g_price, a.o_eff, g_ef, a.g_carbon);
   const CRF_w = crf(a.wacc, a.w_life);
   const CRF_g = crf(a.wacc, a.g_life);
+  const CRF_o = crf(a.wacc, a.o_life);
   const E_U = disp.wind_used_sum * 1000;
-  const E_G = disp.gas_sum * 1000;
+  const E_CCGT = (disp.ccgt_sum || 0) * 1000;
+  const E_OCGT = (disp.ocgt_sum || 0) * 1000;
   const E_D = disp.dem_sum * 1000;
   const E_Unserved = disp.unserved_sum * 1000;
+  const startCost = (disp.ccgt_starts || 0) * (a.g_start || 0) * (disp.ccgtCap || 0) * 1000; // £/MW/start × MW
   const annualCost = W * 1e6 * (a.w_capex * CRF_w + a.w_fom) +
                      a.w_vom * E_U +
-                     gasCap * 1e6 * (a.g_capex * CRF_g + a.g_fom) +
-                     (a.g_vom + fuel + carbon) * E_G +
+                     (disp.ccgtCap || 0) * 1e6 * (a.g_capex * CRF_g + a.g_fom) +
+                     (disp.ocgtCap || 0) * 1e6 * (a.o_capex * CRF_o + a.o_fom) +
+                     (a.g_vom + ccgt.fuel + ccgt.carbon) * E_CCGT +
+                     (a.o_vom + ocgt.fuel + ocgt.carbon) * E_OCGT +
+                     startCost +
                      a.voll * E_Unserved;
   return E_D > 0 ? annualCost / E_D / 10 : 0;
 }
@@ -704,6 +906,9 @@ function centralAssumptions(v) {
     w_cf_uplift: v.w_cf_uplift,
     g_capex: v.g_capex, g_life: v.g_life, g_fom: v.g_fom, g_vom: v.g_vom,
     g_eff: v.g_eff, g_price: v.g_price, g_carbon: v.g_carbon,
+    g_start: v.g_start, g_cycle: v.g_cycle,
+    o_capex: v.o_capex, o_life: v.o_life, o_fom: v.o_fom, o_vom: v.o_vom, o_eff: v.o_eff,
+    sys_avg_demand: v.sys_avg_demand,
     g_demand: v.g_demand
   };
 }
@@ -724,6 +929,14 @@ function drawAssumptions(rand, v) {
     g_eff: drawUniform(rand, v.g_eff_min, v.g_eff_max),
     g_price: drawUniform(rand, v.g_price_min, v.g_price_max),
     g_carbon: drawUniform(rand, v.g_carbon_min, v.g_carbon_max),
+    g_start: drawUniform(rand, v.g_start_min, v.g_start_max),
+    g_cycle: drawUniform(rand, v.g_cycle_min, v.g_cycle_max),
+    o_capex: drawUniform(rand, v.o_capex_min, v.o_capex_max),
+    o_life: drawUniform(rand, v.o_life_min, v.o_life_max),
+    o_fom: drawUniform(rand, v.o_fom_min, v.o_fom_max),
+    o_vom: drawUniform(rand, v.o_vom_min, v.o_vom_max),
+    o_eff: drawUniform(rand, v.o_eff_min, v.o_eff_max),
+    sys_avg_demand: drawUniform(rand, v.sys_avg_demand_min, v.sys_avg_demand_max),
     g_demand: drawUniform(rand, v.g_demand_min, v.g_demand_max)
   };
 }
@@ -937,6 +1150,8 @@ function runStochasticSimulation() {
   const cur_unserved_mwh = new Float64Array(v.iterations);
   const cur_unserved_hrs = new Float64Array(v.iterations);
   const cur_gas_cap = new Float64Array(v.iterations);
+  const cur_ccgt_cap = new Float64Array(v.iterations);
+  const cur_ocgt_cap = new Float64Array(v.iterations);
   const cur_implied_voll = new Float64Array(v.iterations);
 
   for (let iter = 0; iter < v.iterations; iter++) {
@@ -944,7 +1159,8 @@ function runStochasticSimulation() {
     const yearObj = syntheticYears[w_idx];
     const upliftSame = a.w_cf_uplift === central.w_cf_uplift;
     const growthSame = a.g_demand === central.g_demand;
-    const canReuse = upliftSame && growthSame;
+    const demandSame = a.sys_avg_demand === central.sys_avg_demand;
+    const canReuse = upliftSame && growthSame && demandSame && !varyAssumptions;
 
     x_points.forEach(W => {
       const disp = canReuse
@@ -970,6 +1186,8 @@ function runStochasticSimulation() {
     cur_unserved_mwh[iter] = dispCur.unserved_sum * 1000;
     cur_unserved_hrs[iter] = dispCur.unserved_hours;
     cur_gas_cap[iter] = gasCap;
+    cur_ccgt_cap[iter] = dispCur.ccgtCap || 0;
+    cur_ocgt_cap[iter] = dispCur.ocgtCap || 0;
     cur_implied_voll[iter] = impliedVollGBP(a, v.reliability_hours);
   }
 
@@ -990,6 +1208,8 @@ function runStochasticSimulation() {
   const sortedUnMwh = Array.from(cur_unserved_mwh).sort((a, b) => a - b);
   const sortedUnHrs = Array.from(cur_unserved_hrs).sort((a, b) => a - b);
   const sortedGasCap = Array.from(cur_gas_cap).sort((a, b) => a - b);
+  const sortedCcgtCap = Array.from(cur_ccgt_cap).sort((a, b) => a - b);
+  const sortedOcgtCap = Array.from(cur_ocgt_cap).sort((a, b) => a - b);
   const sortedImpliedVoll = Array.from(cur_implied_voll).sort((a, b) => a - b);
 
   mcResults = {
@@ -1015,6 +1235,10 @@ function runStochasticSimulation() {
       unserved_hrs_max: sortedUnHrs[sortedUnHrs.length - 1],
       gas_cap_median: getPercentile(sortedGasCap, 0.50),
       gas_cap_max: sortedGasCap[sortedGasCap.length - 1],
+      ccgt_cap_median: getPercentile(sortedCcgtCap, 0.50),
+      ccgt_cap_max: sortedCcgtCap[sortedCcgtCap.length - 1],
+      ocgt_cap_median: getPercentile(sortedOcgtCap, 0.50),
+      ocgt_cap_max: sortedOcgtCap[sortedOcgtCap.length - 1],
       implied_voll_median: getPercentile(sortedImpliedVoll, 0.50),
       implied_voll_max: sortedImpliedVoll[sortedImpliedVoll.length - 1]
     }
@@ -1096,6 +1320,8 @@ function draw() {
   const E_D_TWh = res_current.E_D / 1e6;
   const E_U_TWh = res_current.E_U / 1e6;
   const E_G_TWh = res_current.E_G / 1e6;
+  const E_CCGT_TWh = (res_current.E_CCGT || 0) / 1e6;
+  const E_OCGT_TWh = (res_current.E_OCGT || 0) / 1e6;
   const E_C_TWh = res_current.E_C / 1e6;
 
   const tracesA = [
@@ -1117,11 +1343,19 @@ function draw() {
     },
     {
       x: ['Demand', 'System Energy'],
-      y: [0, E_G_TWh],
-      name: 'Gas Backup',
+      y: [0, E_CCGT_TWh],
+      name: 'CCGT Backup',
       type: 'bar',
       marker: { color: '#d9480f' },
-      hovertemplate: '%{y:.2f} TWh/yr<extra>Gas Backup</extra>'
+      hovertemplate: '%{y:.2f} TWh/yr<extra>CCGT Backup</extra>'
+    },
+    {
+      x: ['Demand', 'System Energy'],
+      y: [0, E_OCGT_TWh],
+      name: 'OCGT Backup',
+      type: 'bar',
+      marker: { color: '#c05621' },
+      hovertemplate: '%{y:.2f} TWh/yr<extra>OCGT Backup</extra>'
     },
     {
       x: ['Demand', 'System Energy'],
@@ -1290,7 +1524,16 @@ function draw() {
   } else if (v.sys_gas_cap < D_levels[11]) {
     summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas backup capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the peak demand of ${peak_demand_val} GW.</span>`;
   }
-  summaryText += `<br>Input VoLL: <b>£${v.voll.toLocaleString('en-GB')}/MWh</b>; implied VoLL from last MW of gas backup: <b>£${Math.round(impliedVollCentral).toLocaleString('en-GB')}/MWh</b> at ${v.reliability_hours} h/yr.`;
+  const crossH = res_current.crossoverHours;
+  const crossLabel = res_current.crossoverMode === 'all_ocgt'
+    ? 'all OCGT (OCGT cheaper on both fixed and running cost)'
+    : res_current.crossoverMode === 'all_ccgt'
+      ? 'all CCGT (CCGT cheaper on both fixed and running cost)'
+      : `<b>${crossH.toFixed(0)} h/yr</b> (${res_current.crossoverPct.toFixed(1)}%)`;
+  summaryText += `<br>Screening crossover utilisation: ${crossLabel}.`;
+  summaryText += `<br>Gas split at this wind capacity: CCGT <b>${(res_current.ccgtCap || 0).toFixed(1)} GW</b>, OCGT <b>${(res_current.ocgtCap || 0).toFixed(1)} GW</b>.`;
+  summaryText += `<br>Energy: CCGT <b>${E_CCGT_TWh.toFixed(2)} TWh</b>, OCGT <b>${E_OCGT_TWh.toFixed(2)} TWh</b>.`;
+  summaryText += `<br>Input VoLL: <b>£${v.voll.toLocaleString('en-GB')}/MWh</b>; implied VoLL from last MW of OCGT backup: <b>£${Math.round(impliedVollCentral).toLocaleString('en-GB')}/MWh</b> at ${v.reliability_hours} h/yr.`;
   if (res_current.E_Unserved > 0) {
     summaryText += `<br>Deterministic unserved energy: <b>${res_current.E_Unserved.toFixed(0)} MWh/yr</b> (charged at VoLL).`;
   }
@@ -1309,7 +1552,9 @@ function draw() {
     } else if (v.sys_gas_cap < s.worst_peak) {
       summaryText += `<br><span style="color: #e53e3e; font-weight: bold;">⚠️ Warning: Gas capacity (${v.sys_gas_cap.toFixed(1)} GW) is below the worst-case peak residual demand of ${s.worst_peak.toFixed(1)} GW. Hours of unserved demand would occur!</span>`;
     }
-    summaryText += `<br>• Implied VoLL: median <b>£${Math.round(s.implied_voll_median).toLocaleString('en-GB')}/MWh</b>; worst case <b>£${Math.round(s.implied_voll_max).toLocaleString('en-GB')}/MWh</b>`;
+    summaryText += `<br>• Implied VoLL (OCGT): median <b>£${Math.round(s.implied_voll_median).toLocaleString('en-GB')}/MWh</b>; worst case <b>£${Math.round(s.implied_voll_max).toLocaleString('en-GB')}/MWh</b>`;
+    summaryText += `<br>• CCGT capacity: median <b>${s.ccgt_cap_median.toFixed(1)} GW</b>; worst case <b>${s.ccgt_cap_max.toFixed(1)} GW</b>`;
+    summaryText += `<br>• OCGT capacity: median <b>${s.ocgt_cap_median.toFixed(1)} GW</b>; worst case <b>${s.ocgt_cap_max.toFixed(1)} GW</b>`;
     summaryText += `</div>`;
   }
 
@@ -1344,6 +1589,10 @@ function draw() {
     windShare: res_current.windShare, curtailment: res_current.curtailmentPct,
     gasUtil: res_current.gasUtil * 100,
     E_D: res_current.E_D, E_U: res_current.E_U, E_G: res_current.E_G, E_C: res_current.E_C,
+    E_CCGT: res_current.E_CCGT, E_OCGT: res_current.E_OCGT,
+    ccgtCap: res_current.ccgtCap, ocgtCap: res_current.ocgtCap,
+    crossoverHours: res_current.crossoverHours, crossoverPct: res_current.crossoverPct,
+    crossoverMode: res_current.crossoverMode,
     E_Unserved: res_current.E_Unserved, peakDemand: D_levels[11],
     cross, wAtCF, gAtCF, fuel, carbon
   };
@@ -1463,7 +1712,7 @@ async function fetchDataset() {
 load();
 
 const inputs_that_invalidate_mc = [
-  'selected_year', 'random_seed', 'sys_avg_demand', 'sys_max_wind', 'sys_gas_cap', 'sys_wind_cap',
+  'selected_year', 'random_seed', 'sys_avg_demand', 'sys_avg_demand_min', 'sys_avg_demand_max', 'sys_max_wind', 'sys_gas_cap', 'sys_wind_cap',
   'auto_gas', 'reliability_hours',
   'iterations', 'vary_mode',
   'wacc_min', 'wacc_max', 'voll_min', 'voll_max',
@@ -1475,8 +1724,13 @@ const inputs_that_invalidate_mc = [
   'g_eff_min', 'g_eff_max', 'g_price_min', 'g_price_max',
   'g_carbon_min', 'g_carbon_max',
   'g_demand', 'g_demand_min', 'g_demand_max',
+  'g_start_min', 'g_start_max', 'g_cycle_min', 'g_cycle_max',
+  'o_capex_min', 'o_capex_max', 'o_life_min', 'o_life_max',
+  'o_fom_min', 'o_fom_max', 'o_vom_min', 'o_vom_max',
+  'o_eff_min', 'o_eff_max',
   'wacc', 'voll', 'w_capex', 'w_life', 'w_fom', 'w_vom',
-  'g_capex', 'g_life', 'g_fom', 'g_vom', 'g_eff', 'g_price', 'g_carbon', 'g_ef'
+  'g_capex', 'g_life', 'g_fom', 'g_vom', 'g_eff', 'g_price', 'g_carbon', 'g_ef',
+  'g_start', 'g_cycle', 'o_capex', 'o_life', 'o_fom', 'o_vom', 'o_eff'
 ];
 for (let i = 0; i < 12; i++) {
   inputs_that_invalidate_mc.push(`w_bin_${i}`);
